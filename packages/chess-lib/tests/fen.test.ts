@@ -27,8 +27,8 @@ describe("Fen", () => {
     });
 
     it("should create a game from an incomplete FEN record", () => {
-        const chess: Chess = new Chess("4k3/8/8/8/8/8/8/4K3 w - -");
+        const chess: Chess = new Chess("4k3/8/8/8/8/8/8/4K2R w - -");
         chess.tryMove("e1", "e2");
-        expect(chess.toFen()).toBe("4k3/8/8/8/8/8/4K3/8 b - - 1 1");
+        expect(chess.toFen()).toBe("4k3/8/8/8/8/8/4K3/7R b - - 1 1");
     });
 });

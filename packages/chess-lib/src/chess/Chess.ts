@@ -3,6 +3,7 @@ import { PieceName } from "../types/PieceName";
 import { PlayerColor } from "../types/PlayerColor";
 import { LegalMoves } from "../types/LegalMoves";
 import { HistoryEntry } from "../types/HistoryEntry";
+import { GameStatus } from "../types/GameStatus";
 import { Fen } from "../fen/Fen";
 import { Piece } from "../pieces/Piece";
 import { Player } from "../players/Player";
@@ -10,6 +11,7 @@ import { Move } from "../moves/Move";
 import { Capture } from "../moves/Capture";
 import { Castling } from "../moves/Castling";
 import { Promotion } from "../moves/Promotion";
+import { EnPassantCapture } from "../moves/EnPassantCapture";
 import { Chessboard } from "../board/Chessboard";
 import { PlayerDTO } from "../dto/PlayerDTO";
 import { MoveDTO } from "../dto/MoveDTO";
@@ -23,6 +25,8 @@ export class Chess {
     fullmoveNumber: number = 1;
     history: HistoryEntry[] = [];
     legalMoves: LegalMoves = {};
+    positionKeys: string[] = [];
+    status: GameStatus = { state: "ongoing" };
 
     constructor(fenString = Fen.InitialFenString) {
         const fen: Fen = Fen.fromString(fenString);
@@ -112,6 +116,78 @@ export class Chess {
             const enPassantTarget: string | null = fenString ? Fen.fromString(fenString).enPassantTarget : null;
             this.legalMoves = this.chessboard.getLegalMoves(player, enPassantTarget);
         }
+
+        this.positionKeys = this.positionKeys.slice(0, this.history.length - 1);
+        this.positionKeys.push(this.getPositionKey());
+        this.status = this.computeStatus();
+
+        if (this.status.state !== "ongoing") {
+            this.legalMoves = {};
+        }
+    }
+
+    getStatus(): GameStatus {
+        return this.status;
+    }
+
+    computeStatus(): GameStatus {
+        const activePlayer: Player = this.getActivePlayer();
+
+        if (Object.keys(this.legalMoves).length === 0) {
+            if (activePlayer.isChecked) {
+                const winner: Player =
+                    this.players[(this.activePlayerIndex - 1 + this.players.length) % this.players.length];
+                return { state: "checkmate", winner: winner.color as "w" | "b" };
+            }
+            return { state: "draw", reason: "stalemate" };
+        }
+
+        if (this.hasInsufficientMaterial()) {
+            return { state: "draw", reason: "insufficient-material" };
+        }
+
+        if (this.halfmoveClock >= 100) {
+            return { state: "draw", reason: "fifty-move-rule" };
+        }
+
+        const currentKey: string = this.positionKeys[this.positionKeys.length - 1];
+        if (this.positionKeys.filter((key) => key === currentKey).length >= 3) {
+            return { state: "draw", reason: "threefold-repetition" };
+        }
+
+        return { state: "ongoing" };
+    }
+
+    getPositionKey(): string {
+        const [position, activePlayer, castlingRights, enPassantTarget] = this.toFen().split(" ");
+        const canCaptureEnPassant: boolean = Object.values(this.legalMoves).some((moves) =>
+            Object.values(moves).some((move) => move instanceof EnPassantCapture),
+        );
+
+        return [position, activePlayer, castlingRights, canCaptureEnPassant ? enPassantTarget : "-"].join(" ");
+    }
+
+    hasInsufficientMaterial(): boolean {
+        const pieceSquares = [...this.chessboard.squares.values()].filter(
+            (square) => square.piece !== null && square.piece.getName() !== PieceName.King,
+        );
+
+        if (pieceSquares.length === 0) {
+            return true;
+        }
+
+        const pieceNames: PieceName[] = pieceSquares.map((square) => square.piece!.getName());
+
+        if (pieceSquares.length === 1 && [PieceName.Bishop, PieceName.Knight].includes(pieceNames[0])) {
+            return true;
+        }
+
+        if (pieceNames.every((name) => name === PieceName.Bishop)) {
+            const squareColors = new Set(pieceSquares.map((square) => (square.position.x + square.position.y) % 2));
+            return squareColors.size === 1;
+        }
+
+        return false;
     }
 
     storeHistoryEntry(move: MoveDTO, enPassantTarget: string | null): void {

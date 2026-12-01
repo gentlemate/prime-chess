@@ -4,6 +4,7 @@ import { PlayerDTO } from "../dto/PlayerDTO";
 import { MoveDTO } from "../dto/MoveDTO";
 import { LegalMovesDTO } from "../dto/LegalMovesDTO";
 import { HistoryEntry } from "../types/HistoryEntry";
+import { GameStatus } from "../types/GameStatus";
 import { chessboard, IChessboard } from "./chessboard";
 
 export interface IChess {
@@ -12,6 +13,7 @@ export interface IChess {
     getLegalMoves(): LegalMovesDTO;
     getHistory(): HistoryEntry[];
     getActivePlayerIndex(): number;
+    getStatus(): GameStatus;
     isLegalMove(from: string, to: string): boolean;
     tryMove(from: string, to: string): MoveDTO | null;
     cancelLastMove(): MoveDTO | null;
@@ -25,6 +27,7 @@ function createPublicApi(chess: Chess): IChess {
         getLegalMoves: () => chess.serializeLegalMoves(),
         getHistory: () => [...chess.history],
         getActivePlayerIndex: () => chess.activePlayerIndex,
+        getStatus: (): GameStatus => chess.getStatus(),
         isLegalMove: (from: string, to: string): boolean => chess.isLegalMove(from, to),
         tryMove: (from: string, to: string): MoveDTO | null => chess.tryMove(from, to),
         cancelLastMove: (): MoveDTO | null => chess.cancelLastMove(),
