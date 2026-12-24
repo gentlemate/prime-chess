@@ -1,5 +1,5 @@
 import { Transmit } from "@adonisjs/transmit-client";
-import { ChessVariant, type GameState } from "@primechess/types";
+import { ChessVariant, type GameState, type Move } from "@primechess/types";
 
 export class ApiService {
     private static uid: string | null = null;
@@ -65,13 +65,7 @@ export class ApiService {
         return await response.json();
     }
 
-    static async move(
-        gameId: string,
-        move: {
-            from: string;
-            to: string;
-        },
-    ): Promise<void> {
+    static async move(gameId: string, move: Move): Promise<void> {
         const { $apiBaseUrl } = useNuxtApp();
         const response = await fetch(`${$apiBaseUrl}/games/${gameId}/move`, {
             method: "POST",

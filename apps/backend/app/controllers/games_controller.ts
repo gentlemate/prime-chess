@@ -38,6 +38,7 @@ export default class GamesController {
                 moves: history.slice(1).map((entry) => ({
                     from: entry.move?.fromSquare,
                     to: entry.move?.toSquare,
+                    promotion: entry.move?.promotion,
                 })),
             },
         };
@@ -82,6 +83,7 @@ export default class GamesController {
                 moves: history.slice(1).map((entry) => ({
                     from: entry.move?.fromSquare,
                     to: entry.move?.toSquare,
+                    promotion: entry.move?.promotion,
                 })),
             },
         };
@@ -93,7 +95,7 @@ export default class GamesController {
             return response.status(401).send({ error: "Missing UID" });
         }
 
-        const { from, to } = request.only(["from", "to"]);
+        const { from, to, promotion } = request.only(["from", "to", "promotion"]);
         const gameId = params.id;
 
         const game = GamesController.games.get(gameId);
@@ -109,14 +111,13 @@ export default class GamesController {
             return response.status(403).send({ error: "Not your turn" });
         }
 
-        if (!game.chess.isLegalMove(from, to)) {
+        const move = game.chess.tryMove(from, to, promotion);
+        if (!move) {
             return response.status(422).send({ error: "Illegal move", from, to });
         }
 
-        game.chess.tryMove(from, to);
-
-        const data = {
-            move: { from, to },
+        const data: object = {
+            move: { from, to, promotion: move.promotion },
             ply: game.chess.getHistory().length - 1,
         };
 

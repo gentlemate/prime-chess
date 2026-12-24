@@ -1,4 +1,5 @@
 import type { Move } from "@primechess/chess-lib";
+import type { PromotionPiece } from "@primechess/types";
 
 export function useChessLocal() {
     const store = useChessStore();
@@ -10,8 +11,8 @@ export function useChessLocal() {
         }
     });
 
-    function tryMove(from: string, to: string): void {
-        const move: Move | null = core.tryMove(from, to);
+    function tryMove(from: string, to: string, promotion?: PromotionPiece): void {
+        const move: Move | null = core.tryMove(from, to, promotion);
         if (move) store.storeMove(move);
     }
 

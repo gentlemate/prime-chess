@@ -1,9 +1,10 @@
 import type { Move } from "@primechess/chess-lib";
+import type { Move as PlayedMove, PromotionPiece } from "@primechess/types";
 import { ApiService } from "~/services/ApiService";
 
 type MoveEvent = {
     event: "move";
-    move: { from: string; to: string };
+    move: PlayedMove;
     ply: number;
 };
 
@@ -64,13 +65,13 @@ export function useChessOnline(gameId: string) {
             return;
         }
 
-        const move: Move | null = core.tryMove(data.move.from, data.move.to);
+        const move: Move | null = core.tryMove(data.move.from, data.move.to, data.move.promotion);
         if (move) store.storeMove(move);
     }
 
-    async function tryMove(from: string, to: string): Promise<void> {
+    async function tryMove(from: string, to: string, promotion?: PromotionPiece): Promise<void> {
         try {
-            await ApiService.move(gameId, { from, to });
+            await ApiService.move(gameId, { from, to, promotion });
         } catch (error) {
             console.error("Failed to play move.", error);
         }

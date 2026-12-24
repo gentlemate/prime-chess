@@ -41,6 +41,7 @@ export const useChessStore = defineStore("chess", () => {
         game.value?.state.moves.push({
             from: move.fromSquare,
             to: move.toSquare,
+            promotion: move.promotion,
         });
     }
 

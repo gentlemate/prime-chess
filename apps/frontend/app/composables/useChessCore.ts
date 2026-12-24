@@ -1,4 +1,4 @@
-import { ChessVariant, type GameState } from "@primechess/types";
+import { ChessVariant, type GameState, type PromotionPiece } from "@primechess/types";
 import { useSettings } from "./useSettings";
 import {
     chess,
@@ -57,7 +57,7 @@ export function useChessCore(state: GameState | null = null) {
                     ? chess.fischerRandomFromFen(state.initialFen)
                     : chess.fromFen(state.initialFen);
             for (const move of state.moves) {
-                game.tryMove(move.from, move.to);
+                game.tryMove(move.from, move.to, move.promotion);
             }
             return game;
         } else {
@@ -105,8 +105,8 @@ export function useChessCore(state: GameState | null = null) {
         return game.value.isLegalMove(from, to);
     }
 
-    function tryMove(from: string, to: string): Move | null {
-        const move = game.value.tryMove(from, to);
+    function tryMove(from: string, to: string, promotion?: PromotionPiece): Move | null {
+        const move = game.value.tryMove(from, to, promotion);
         if (move) {
             if (isActiveMoveTheLast()) {
                 board.value.carryOutMove(move);
