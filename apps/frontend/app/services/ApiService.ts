@@ -90,7 +90,6 @@ export class ApiService {
             const { $apiBaseUrl } = useNuxtApp();
             this.transmit = new Transmit({
                 baseUrl: $apiBaseUrl,
-                uidGenerator: () => this.getOrCreateUID(),
             });
         }
 
