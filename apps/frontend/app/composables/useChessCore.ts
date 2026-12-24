@@ -6,6 +6,7 @@ import {
     type Chess,
     type Chessboard,
     type Direction,
+    type GameStatus,
     type HistoryEntry,
     type LegalMoves,
     type Move,
@@ -21,7 +22,8 @@ export function useChessCore(state: GameState | null = null) {
     let players: Player[] = game.value.players;
     const activePlayerIndex = ref<number>(game.value.getActivePlayerIndex());
     const legalMoves = ref<LegalMoves>(game.value.getLegalMoves());
-    const canMove = computed<boolean>(() => isActiveMoveTheLast());
+    const status = ref<GameStatus>(game.value.getStatus());
+    const canMove = computed<boolean>(() => isActiveMoveTheLast() && status.value.state === "ongoing");
 
     // History
     const history = ref<HistoryEntry[]>(game.value.getHistory());
@@ -84,6 +86,7 @@ export function useChessCore(state: GameState | null = null) {
     function updateInternalState(): void {
         history.value = game.value.getHistory();
         legalMoves.value = game.value.getLegalMoves();
+        status.value = game.value.getStatus();
         activePlayerIndex.value = game.value.getActivePlayerIndex();
         algebraicMoves.value = history.value.slice(1).map((entry) => entry.move?.algebraic ?? "");
         if (isActiveMoveTheLast()) {
@@ -131,7 +134,7 @@ export function useChessCore(state: GameState | null = null) {
     function goToMove(halfmoveIndex: number): void {
         if (
             halfmoveIndex !== activeHalfmoveIndex.value &&
-            halfmoveIndex > 0 &&
+            halfmoveIndex >= 0 &&
             halfmoveIndex <= lastHalfmoveIndex.value
         ) {
             const fen: string | undefined = history.value[halfmoveIndex]?.fen;
@@ -144,13 +147,11 @@ export function useChessCore(state: GameState | null = null) {
     }
 
     function goToFirstMove(): void {
-        if (activeHalfmoveIndex.value > 1) {
-            goToMove(1);
-        }
+        goToMove(0);
     }
 
     function goToPreviousMove(): void {
-        if (activeHalfmoveIndex.value > 1) {
+        if (activeHalfmoveIndex.value > 0) {
             goToMove(activeHalfmoveIndex.value - 1);
         }
     }
@@ -171,6 +172,7 @@ export function useChessCore(state: GameState | null = null) {
         players,
         activePlayerIndex,
         legalMoves,
+        status,
         canMove,
         algebraicMoves,
         activeHalfmoveIndex,
