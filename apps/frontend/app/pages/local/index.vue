@@ -15,7 +15,7 @@ const game = reactive(useChessLocal());
             <Button
                 variant="outlined"
                 severity="secondary"
-                :disabled="!isLastMove || game.algebraicMoves.length === 0"
+                :disabled="!isLastMove || game.algebraicMoves.length === 0 || game.outcome !== null"
                 @click="game.cancelLastMove"
             >
                 <Undo />

@@ -1,5 +1,5 @@
 import { Transmit } from "@adonisjs/transmit-client";
-import { ChessVariant, type GameSession, type GameState, type Move } from "@primechess/types";
+import { ChessVariant, type GameSession, type GameState, type Move, type TimeControl } from "@primechess/types";
 
 interface OnlineGame {
     gameId: string;
@@ -33,12 +33,15 @@ export class ApiService {
         };
     }
 
-    static async createGame(variant: ChessVariant = ChessVariant.Standard): Promise<OnlineGame> {
+    static async createGame(
+        variant: ChessVariant = ChessVariant.Standard,
+        timeControl: TimeControl | null = null,
+    ): Promise<OnlineGame> {
         const { $apiBaseUrl } = useNuxtApp();
         const response = await fetch(`${$apiBaseUrl}/games/create`, {
             method: "POST",
             headers: this.getHeaders(),
-            body: JSON.stringify({ variant }),
+            body: JSON.stringify({ variant, timeControl }),
         });
 
         if (!response.ok) {

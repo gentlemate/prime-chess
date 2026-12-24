@@ -1,5 +1,5 @@
 import type { Move } from "@primechess/chess-lib";
-import type { PromotionPiece } from "@primechess/types";
+import type { GameOutcome, PromotionPiece } from "@primechess/types";
 
 export function useChessLocal() {
     const store = useChessStore();
@@ -22,8 +22,19 @@ export function useChessLocal() {
         }
     }
 
+    function loseOnTime(playerIndex: number): void {
+        const winner = playerIndex === 0 ? "b" : "w";
+        const outcome: GameOutcome = core.hasMatingMaterial(winner)
+            ? { state: "timeout", winner }
+            : { state: "draw", reason: "timeout" };
+
+        core.outcome.value = outcome;
+        store.storeOutcome(outcome);
+    }
+
     return {
         ...core,
+        loseOnTime,
         tryMove,
         cancelLastMove,
     };

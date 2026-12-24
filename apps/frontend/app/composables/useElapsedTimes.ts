@@ -57,5 +57,5 @@ export function useElapsedTimes(game: ChessGame) {
         clearInterval(interval);
     });
 
-    return { elapsedTimes };
+    return { elapsedTimes, now };
 }

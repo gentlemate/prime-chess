@@ -1,6 +1,7 @@
 import type { Move } from "@primechess/chess-lib";
 import type { GameSession, Move as PlayedMove, PromotionPiece } from "@primechess/types";
 import { ApiService } from "~/services/ApiService";
+import type { ReceivedClock } from "~/types/ChessGame";
 
 type SessionEvent = {
     event: "player-joined" | "update";
@@ -21,6 +22,7 @@ export function useChessOnline(gameId: string) {
     let unsubscribe: (() => Promise<void>) | null = null;
     const playerIndex = ref<number | undefined>(undefined);
     const session = ref<GameSession | null>(null);
+    const clock = ref<ReceivedClock | null>(null);
 
     const isWaiting = computed<boolean>(() => session.value?.hasStarted === false);
     const isPlaying = computed<boolean>(
@@ -96,6 +98,7 @@ export function useChessOnline(gameId: string) {
 
     function applySession(data: GameSession): void {
         session.value = data;
+        clock.value = data.clock ? { ...data.clock, receivedAt: Date.now() } : null;
         core.outcome.value = data.outcome;
         if (data.outcome) store.storeOutcome(data.outcome);
     }
@@ -131,6 +134,7 @@ export function useChessOnline(gameId: string) {
     return {
         ...core,
         playerIndex,
+        clock,
         isWaiting,
         isPlaying,
         isDrawOffered,

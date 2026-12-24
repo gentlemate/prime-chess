@@ -4,14 +4,16 @@ import type { GameOutcome } from "@primechess/types";
 const winReasons = {
     checkmate: "Checkmate",
     resignation: "Resignation",
+    timeout: "Timeout",
 };
 
-const drawReasons: Record<DrawReason | "agreement", string> = {
+const drawReasons: Record<DrawReason | "agreement" | "timeout", string> = {
     stalemate: "Stalemate",
     "fifty-move-rule": "Fifty-move rule",
     "threefold-repetition": "Threefold repetition",
     "insufficient-material": "Insufficient material",
     agreement: "Agreement",
+    timeout: "Timeout with insufficient material",
 };
 
 export default function (

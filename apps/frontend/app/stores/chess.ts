@@ -1,4 +1,4 @@
-import { ChessVariant, type GameOutcome, type GameState } from "@primechess/types";
+import { ChessVariant, type GameOutcome, type GameState, type TimeControl } from "@primechess/types";
 import type { Move } from "@primechess/chess-lib";
 import { defineStore } from "pinia";
 
@@ -16,6 +16,7 @@ export const useChessStore = defineStore("chess", () => {
         options?: {
             id?: string;
             variant?: ChessVariant;
+            timeControl?: TimeControl | null;
             state?: GameState;
         },
     ) {
@@ -26,6 +27,7 @@ export const useChessStore = defineStore("chess", () => {
                 variant: options?.variant ?? ChessVariant.Standard,
                 initialFen: null,
                 moves: [],
+                timeControl: options?.timeControl ?? null,
                 outcome: null,
             },
         };

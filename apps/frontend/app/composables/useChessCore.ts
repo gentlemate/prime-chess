@@ -1,4 +1,10 @@
-import { ChessVariant, type GameOutcome, type GameState, type PromotionPiece } from "@primechess/types";
+import {
+    ChessVariant,
+    type GameOutcome,
+    type GameState,
+    type PromotionPiece,
+    type TimeControl,
+} from "@primechess/types";
 import { useSettings } from "./useSettings";
 import {
     chess,
@@ -25,6 +31,7 @@ export function useChessCore(state: GameState | null = null) {
     const boardStatus = ref<GameStatus>(game.value.getStatus());
     const outcome = ref<GameOutcome | null>(state?.outcome ?? null);
     const status = computed<GameStatus | GameOutcome>(() => outcome.value ?? boardStatus.value);
+    const timeControl = ref<TimeControl | null>(state?.timeControl ?? null);
     const canMove = computed<boolean>(() => isActiveMoveTheLast() && status.value.state === "ongoing");
 
     // History
@@ -79,6 +86,7 @@ export function useChessCore(state: GameState | null = null) {
         history.value = game.value.getHistory();
         board.value = game.value.getChessboard();
         outcome.value = state.outcome;
+        timeControl.value = state.timeControl;
         activeHalfmoveIndex.value = lastHalfmoveIndex.value;
         updateInternalState();
     }
@@ -107,6 +115,10 @@ export function useChessCore(state: GameState | null = null) {
 
     function isLegalMove(from: string, to: string): boolean {
         return game.value.isLegalMove(from, to);
+    }
+
+    function hasMatingMaterial(color: string): boolean {
+        return game.value.hasMatingMaterial(color);
     }
 
     function tryMove(from: string, to: string, promotion?: PromotionPiece): Move | null {
@@ -178,6 +190,7 @@ export function useChessCore(state: GameState | null = null) {
         legalMoves,
         status,
         outcome,
+        timeControl,
         canMove,
         algebraicMoves,
         activeHalfmoveIndex,
@@ -192,6 +205,7 @@ export function useChessCore(state: GameState | null = null) {
 
         loadState,
         isLegalMove,
+        hasMatingMaterial,
         tryMove,
         cancelLastMove,
         spinChessboard,

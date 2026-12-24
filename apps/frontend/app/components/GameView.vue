@@ -9,7 +9,7 @@ const props = defineProps<{
 }>();
 
 const store = useChessStore();
-const { elapsedTimes } = useElapsedTimes(props.game);
+const { clocks } = useGameClock(props.game);
 
 const isFirstMove = computed<boolean>(() => props.game.activeHalfmoveIndex === 0);
 const isLastMove = computed<boolean>(() => props.game.activeHalfmoveIndex === props.game.algebraicMoves.length);
@@ -25,7 +25,8 @@ const sides = computed(() => {
 
     return [1 - front, front].map((index) => ({
         color: colors[index]!,
-        time: elapsedTimes.value[index] ?? 0,
+        time: clocks.value[index]?.time ?? 0,
+        severity: clocks.value[index]?.severity ?? "success",
         isActive: !result.value && index === props.game.activePlayerIndex,
         isYou: index === props.playerIndex,
     }));
@@ -88,7 +89,7 @@ onBeforeUnmount(() => {
                     <Tag severity="secondary">{{ variantLabel }}</Tag>
                     <Tag severity="info">
                         <Stopwatch />
-                        Unlimited
+                        {{ formatTimeControl(game.timeControl) }}
                     </Tag>
                     <Tag v-if="game.isWaiting" severity="warn">
                         <span class="size-2 shrink-0 rounded-full bg-current motion-safe:animate-pulse"></span>

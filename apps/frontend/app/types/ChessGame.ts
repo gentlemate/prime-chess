@@ -1,9 +1,13 @@
-import type { PromotionPiece } from "@primechess/types";
+import type { ClockState, PromotionPiece } from "@primechess/types";
 import type { UnwrapNestedRefs } from "vue";
 
 type ChessCore = UnwrapNestedRefs<ReturnType<typeof useChessCore>>;
 
+export type ReceivedClock = ClockState & { receivedAt: number };
+
 export type ChessGame = Omit<ChessCore, "tryMove" | "cancelLastMove"> & {
     tryMove: (from: string, to: string, promotion?: PromotionPiece) => unknown;
+    loseOnTime?: (playerIndex: number) => void;
+    clock?: ReceivedClock | null;
     isWaiting?: boolean;
 };

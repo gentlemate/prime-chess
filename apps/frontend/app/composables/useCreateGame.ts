@@ -1,4 +1,4 @@
-import type { ChessVariant } from "@primechess/types";
+import type { ChessVariant, TimeControl } from "@primechess/types";
 import { ApiService } from "~/services/ApiService";
 
 export function useCreateGame() {
@@ -10,17 +10,17 @@ export function useCreateGame() {
     let unsubscribe: (() => Promise<void>) | null = null;
     let isUnmounted = false;
 
-    async function createLocalGame(variant: ChessVariant): Promise<void> {
-        store.storeGame("local", { variant });
+    async function createLocalGame(variant: ChessVariant, timeControl: TimeControl | null = null): Promise<void> {
+        store.storeGame("local", { variant, timeControl });
         await navigateTo("/local");
     }
 
-    async function createOnlineGame(variant: ChessVariant): Promise<void> {
+    async function createOnlineGame(variant: ChessVariant, timeControl: TimeControl | null = null): Promise<void> {
         isLoading.value = true;
         hasError.value = false;
 
         try {
-            const { gameId } = await ApiService.createGame(variant);
+            const { gameId } = await ApiService.createGame(variant, timeControl);
             const stopListening = await ApiService.subscribe(gameId, (data: any) => {
                 if (data?.event === "player-joined") openInvitedGame(gameId);
             });

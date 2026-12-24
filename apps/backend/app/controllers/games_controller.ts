@@ -1,6 +1,8 @@
 import type { HttpContext } from "@adonisjs/core/http";
 import transmit from "@adonisjs/transmit/services/main";
 import { type Game } from "../types/game.js";
+import { GameClock } from "../services/game_clock.js";
+import { createGameValidator } from "#validators/game";
 import { chess, type HistoryEntry } from "@primechess/chess-lib";
 import { ChessVariant, type GameOutcome, type GameSession, type GameState } from "@primechess/types";
 
@@ -13,14 +15,16 @@ export default class GamesController {
             return response.status(401).send({ error: "Missing UID" });
         }
 
-        const { variant } = request.only(["variant"]);
+        const { variant, timeControl } = await request.validateUsing(createGameValidator);
         const gameId = crypto.randomUUID();
 
         const game: Game = {
             id: gameId,
             variant,
+            timeControl,
             chess: variant === ChessVariant.FischerRandom ? chess.fischerRandom() : chess.new(),
             uids: [uid],
+            clock: timeControl ? new GameClock(timeControl, () => this.checkClock(game)) : null,
             drawOfferIndex: null,
             outcome: null,
         };
@@ -91,6 +95,8 @@ export default class GamesController {
             return response.status(422).send({ error: "Illegal move", from, to });
         }
 
+        game.clock?.press(playerIndex);
+        if (this.isOver(game)) game.clock?.stop();
         if (game.drawOfferIndex !== playerIndex || this.isOver(game)) game.drawOfferIndex = null;
 
         const data = {
@@ -167,6 +173,8 @@ export default class GamesController {
             return null;
         }
 
+        this.checkClock(game);
+
         if (this.isOver(game)) {
             response.status(409).send({ error: "Game is over" });
             return null;
@@ -175,9 +183,22 @@ export default class GamesController {
         return { game, playerIndex };
     }
 
+    private checkClock(game: Game): void {
+        const flaggedIndex = game.clock?.getFlaggedIndex() ?? null;
+        if (flaggedIndex === null || this.isOver(game)) return;
+
+        const winner = this.getColor(1 - flaggedIndex);
+
+        this.finish(
+            game,
+            game.chess.hasMatingMaterial(winner) ? { state: "timeout", winner } : { state: "draw", reason: "timeout" },
+        );
+    }
+
     private finish(game: Game, outcome: GameOutcome): void {
         game.outcome = outcome;
         game.drawOfferIndex = null;
+        game.clock?.stop();
         this.broadcast(game, "update");
     }
 
@@ -200,6 +221,7 @@ export default class GamesController {
                 to: move!.toSquare,
                 promotion: move!.promotion,
             })),
+            timeControl: game.timeControl,
             outcome: game.outcome,
         };
     }
@@ -209,6 +231,7 @@ export default class GamesController {
             hasStarted: game.uids.length === 2,
             drawOfferIndex: game.drawOfferIndex,
             outcome: game.outcome,
+            clock: game.clock?.getState() ?? null,
         };
     }
 
