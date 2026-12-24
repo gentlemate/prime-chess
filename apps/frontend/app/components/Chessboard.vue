@@ -11,12 +11,14 @@ const props = withDefaults(
         canMove?: boolean;
         activeMove?: Move | null;
         checkedSquare?: string | null;
+        isInteractive?: boolean;
     }>(),
     {
         legalMoves: () => ({}),
         canMove: false,
         activeMove: null,
         checkedSquare: null,
+        isInteractive: true,
     },
 );
 
@@ -107,6 +109,7 @@ const onDragEnd = (from: string, to: string | null): void => {
                     :isLegal="isLegalSquare(getSquareName(column, row))"
                     :isActive="isActiveSquare(getSquareName(column, row))"
                     :isChecked="isCheckedSquare(getSquareName(column, row))"
+                    :isDraggable="isInteractive"
                     @click="onSquareClick(getSquareName(column, row))"
                     @drag-start="onDragStart"
                     @drag-end="onDragEnd"

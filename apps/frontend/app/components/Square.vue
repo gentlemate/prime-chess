@@ -14,11 +14,13 @@ const props = withDefaults(
         isLegal?: boolean;
         isActive?: boolean;
         isChecked?: boolean;
+        isDraggable?: boolean;
     }>(),
     {
         isLegal: false,
         isActive: false,
         isChecked: false,
+        isDraggable: true,
     },
 );
 
@@ -28,7 +30,6 @@ const emit = defineEmits<{
 }>();
 
 let draggable: Draggable | undefined = undefined;
-let boardEl: HTMLElement | null = null;
 const pieceEl = ref<HTMLElement | null>(null);
 
 const colorClass = computed(() => {
@@ -47,45 +48,36 @@ const colorClass = computed(() => {
     }
 });
 
-onMounted(() => {
-    boardEl = document.getElementById("chessboard");
-});
-
 watch(
-    () => props.piece,
-    async (newPiece, oldPiece) => {
-        if (oldPiece?.name === newPiece?.name && oldPiece?.color === newPiece?.color) {
-            return;
-        }
-
-        await nextTick();
-
+    pieceEl,
+    (element) => {
         draggable?.kill();
+        draggable = undefined;
 
-        if (newPiece && pieceEl.value) {
-            draggable = Draggable.create(pieceEl.value, {
-                type: "x,y",
-                bounds: boardEl,
-                onDragStart() {
-                    emit("dragStart", props.name);
-                },
-                onDragEnd() {
-                    const elements = document.elementsFromPoint(this.pointerX, this.pointerY);
-                    const square = elements.find((el) => el.hasAttribute("data-square")) as HTMLElement | undefined;
-                    const to: string | null = square?.dataset?.square ?? null;
+        if (!element || !props.isDraggable) return;
 
-                    emit("dragEnd", props.name, to);
+        draggable = Draggable.create(element, {
+            type: "x,y",
+            bounds: element.closest<HTMLElement>("#chessboard"),
+            onDragStart() {
+                emit("dragStart", props.name);
+            },
+            onDragEnd() {
+                const elements = document.elementsFromPoint(this.pointerX, this.pointerY);
+                const square = elements.find((el) => el.hasAttribute("data-square")) as HTMLElement | undefined;
+                const to: string | null = square?.dataset?.square ?? null;
 
-                    gsap.to(pieceEl.value, {
-                        x: 0,
-                        y: 0,
-                        duration: 0.2,
-                    });
-                },
-            })[0];
-        }
+                emit("dragEnd", props.name, to);
+
+                gsap.to(element, {
+                    x: 0,
+                    y: 0,
+                    duration: 0.2,
+                });
+            },
+        })[0];
     },
-    { immediate: true },
+    { flush: "post" },
 );
 
 onBeforeUnmount(() => {
