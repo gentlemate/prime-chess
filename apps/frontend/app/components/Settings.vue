@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const {
+    isSettingsOpen,
     resetSettings,
     getColors,
     getChessboardColor,
@@ -10,73 +11,42 @@ const {
     togglePieceAnimation,
 } = useSettings();
 
-const selectedColor = computed({
-    get() {
-        return getChessboardColor();
-    },
-    set(color) {
-        setChessboardColor(color);
-    },
-});
-
-const chessboardSpin = computed({
-    get() {
-        return isChessboardSpinAutomatic();
-    },
-    set() {
-        toggleChessboardSpin();
-    },
-});
-
-const pieceAnimation = computed({
-    get() {
-        return isPieceAnimationEnabled();
-    },
-    set() {
-        togglePieceAnimation();
-    },
-});
+const toggles = computed(() => [
+    { label: "Animate pieces", isEnabled: isPieceAnimationEnabled(), toggle: togglePieceAnimation },
+    { label: "Flip board after each move", isEnabled: isChessboardSpinAutomatic(), toggle: toggleChessboardSpin },
+]);
 </script>
 
 <template>
-    <div class="flex flex-col gap-4">
-        <label class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-muted-color">Chessboard color :</span>
-            <Select
-                v-model="selectedColor"
-                :options="getColors()"
-                optionLabel="name"
-                placeholder="Select a color"
-                class="w-40"
-            >
-                <template #value="slotProps">
-                    <div v-if="slotProps.value" class="flex items-center gap-2">
-                        <div :class="[slotProps.value.dark, 'h-5 w-5 rounded-md']"></div>
-                        <div class="capitalize">{{ slotProps.value.name }}</div>
-                    </div>
-                    <span v-else>
-                        {{ slotProps.placeholder }}
-                    </span>
-                </template>
-                <template #option="slotProps">
-                    <div class="flex items-center gap-2">
-                        <div :class="[slotProps.option.dark, 'h-5 w-5 rounded-md']"></div>
-                        <div class="capitalize">{{ slotProps.option.name }}</div>
-                    </div>
-                </template>
-            </Select>
-        </label>
+    <Drawer v-model:visible="isSettingsOpen" position="right" header="Settings" class="w-96! max-w-[92vw]">
+        <div class="flex flex-col gap-7">
+            <div class="flex flex-col gap-3">
+                <span class="font-medium text-white">Board color</span>
+                <div class="grid grid-cols-7 gap-2.5" role="group" aria-label="Board color">
+                    <button
+                        v-for="color in getColors()"
+                        :key="color.name"
+                        type="button"
+                        class="focus-visible:outline-surface-0 aria-pressed:outline-primary-400 grid aspect-square cursor-pointer grid-cols-2 overflow-hidden rounded-lg outline-offset-2 focus-visible:outline-2 aria-pressed:outline-2"
+                        :aria-label="color.name"
+                        :aria-pressed="color.name === getChessboardColor().name"
+                        v-tooltip.bottom="color.name"
+                        @click="setChessboardColor(color)"
+                    >
+                        <span :class="color.light"></span>
+                        <span :class="color.dark"></span>
+                        <span :class="color.dark"></span>
+                        <span :class="color.light"></span>
+                    </button>
+                </div>
+            </div>
 
-        <label class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-muted-color">Automatic chessboard spin :</span>
-            <ToggleSwitch v-model="chessboardSpin" />
-        </label>
+            <label v-for="toggle in toggles" :key="toggle.label" class="flex items-center justify-between gap-4">
+                <span>{{ toggle.label }}</span>
+                <ToggleSwitch :modelValue="toggle.isEnabled" @update:modelValue="toggle.toggle" />
+            </label>
 
-        <label class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-muted-color">Piece move animation :</span>
-            <ToggleSwitch v-model="pieceAnimation" />
-        </label>
-
-        <Button severity="secondary" @click="resetSettings">Reset</Button>
-    </div>
+            <Button severity="secondary" variant="outlined" @click="resetSettings">Reset settings</Button>
+        </div>
+    </Drawer>
 </template>

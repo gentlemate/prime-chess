@@ -12,6 +12,6 @@
     }
 
     body {
-        @apply bg-surface-950 text-surface-200;
+        @apply bg-surface-950 text-surface-200 overflow-hidden;
     }
 }

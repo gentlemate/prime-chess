@@ -33,6 +33,7 @@ const defaultSettings: UserSettings = {
 };
 
 export function useSettings() {
+    const isSettingsOpen = useState<boolean>("isSettingsOpen", () => false);
     const userSettings = useState<UserSettings>("userSettings", () => ({
         ...defaultSettings,
     }));
@@ -70,6 +71,7 @@ export function useSettings() {
     };
 
     return {
+        isSettingsOpen,
         userSettings,
         resetSettings,
         getColors,
