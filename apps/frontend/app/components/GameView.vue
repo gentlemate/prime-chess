@@ -1,0 +1,104 @@
+<script setup lang="ts">
+import { ChessVariant } from "@primechess/types";
+import Stopwatch from "@primeicons/vue/stopwatch";
+import type { ChessGame } from "~/types/ChessGame";
+
+const props = defineProps<{
+    game: ChessGame;
+    playerIndex?: number;
+}>();
+
+const store = useChessStore();
+
+const isFirstMove = computed<boolean>(() => props.game.activeHalfmoveIndex === 0);
+const isLastMove = computed<boolean>(() => props.game.activeHalfmoveIndex === props.game.algebraicMoves.length);
+
+const result = computed(() => getGameResult(props.game.status, props.playerIndex));
+
+const sides = computed(() => {
+    const colors: string[] = ["w", "b"];
+    const front: number = props.game.playerInFrontIndex;
+
+    return [1 - front, front].map((index) => ({
+        color: colors[index]!,
+        isYou: index === props.playerIndex,
+    }));
+});
+
+const pastMoveLabel = computed<string | null>(() => {
+    const halfmoveIndex: number = props.game.activeHalfmoveIndex;
+    const algebraic: string | undefined = props.game.algebraicMoves[halfmoveIndex - 1];
+
+    return isLastMove.value || !algebraic ? null : getMoveLabel(algebraic, halfmoveIndex);
+});
+
+const variantLabel = computed<string>(() =>
+    store.game?.state.variant === ChessVariant.FischerRandom ? "Fischer random" : "Standard",
+);
+</script>
+
+<template>
+    <div class="flex w-full justify-center gap-5 p-4 max-lg:flex-col lg:h-full lg:p-5">
+        <div class="flex min-w-0 flex-col justify-center gap-3 lg:w-[calc(100dvh-13.75rem)]">
+            <PlayerBar v-bind="sides[0]!" />
+            <div class="aspect-square w-full overflow-hidden rounded-xl">
+                <Chessboard
+                    :rows="game.rows"
+                    :columns="game.columns"
+                    :squares="game.squares"
+                    :player-in-front-direction="game.playerInFrontDirection"
+                    :legal-moves="game.legalMoves"
+                    :can-move="game.canMove"
+                    :active-move="game.activeMove"
+                    :checked-square="game.checkedSquare"
+                    @try-move="game.tryMove"
+                />
+            </div>
+            <PlayerBar v-bind="sides[1]!" />
+        </div>
+
+        <aside class="flex w-full min-w-0 flex-col gap-3 lg:h-full lg:max-w-110 lg:min-w-80 lg:flex-1">
+            <Card class="border-surface-800 border" :pt="{ content: { class: 'flex flex-wrap items-center gap-2' } }">
+                <template #content>
+                    <Tag v-if="result" :severity="result.severity">{{ result.title }}</Tag>
+                    <Tag severity="secondary">{{ variantLabel }}</Tag>
+                    <Tag severity="info">
+                        <Stopwatch />
+                        Unlimited
+                    </Tag>
+                    <Tag v-if="game.checkedSquare && isLastMove && !result" severity="danger">Check</Tag>
+                    <Tag v-if="pastMoveLabel" severity="warn">{{ pastMoveLabel }}</Tag>
+                </template>
+            </Card>
+
+            <Card
+                class="border-surface-800 min-h-40 border lg:min-h-0 lg:flex-1"
+                :pt="{ body: { class: 'min-h-0 flex-1' }, content: { class: 'flex min-h-0 flex-1 flex-col' } }"
+            >
+                <template #title><h2>Moves</h2></template>
+                <template #content>
+                    <MoveHistory
+                        v-if="game.algebraicMoves.length > 0"
+                        class="min-h-0 flex-1 max-lg:max-h-60"
+                        :algebraic-moves="game.algebraicMoves"
+                        :active-halfmove-index="game.activeHalfmoveIndex"
+                        @go-to-move="game.goToMove"
+                    />
+                    <p v-else class="text-surface-400 text-sm">No moves yet. White starts.</p>
+                </template>
+            </Card>
+
+            <Controls
+                :is-first-move="isFirstMove"
+                :is-last-move="isLastMove"
+                @spin-chessboard="game.spinChessboard"
+                @go-to-first-move="game.goToFirstMove"
+                @go-to-previous-move="game.goToPreviousMove"
+                @go-to-next-move="game.goToNextMove"
+                @go-to-last-move="game.goToLastMove"
+            />
+
+            <slot name="actions" :is-last-move="isLastMove" />
+        </aside>
+    </div>
+</template>

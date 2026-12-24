@@ -1,69 +1,78 @@
 <script setup lang="ts">
-import CaretLeft from "@primeicons/vue/caret-left";
-import CaretRight from "@primeicons/vue/caret-right";
+import AngleLeft from "@primeicons/vue/angle-left";
+import AngleRight from "@primeicons/vue/angle-right";
 import StepBackward from "@primeicons/vue/step-backward";
 import StepForward from "@primeicons/vue/step-forward";
 import Sync from "@primeicons/vue/sync";
+
+defineProps<{
+    isFirstMove: boolean;
+    isLastMove: boolean;
+}>();
+
+const emit = defineEmits<{
+    (e: "goToFirstMove" | "goToPreviousMove" | "spinChessboard" | "goToNextMove" | "goToLastMove"): void;
+}>();
 </script>
 
 <template>
-    <div class="flex gap-2">
+    <div class="grid grid-cols-5 gap-2 *:w-full! [&_svg]:size-5!">
         <Button
-            class="flex-1"
             variant="outlined"
-            iconOnly
             severity="secondary"
+            size="large"
+            iconOnly
             aria-label="First move"
             v-tooltip.top="'First move'"
-            placeholder="Top"
-            @click="$emit('goToFirstMove')"
+            :disabled="isFirstMove"
+            @click="emit('goToFirstMove')"
         >
             <StepBackward />
         </Button>
         <Button
-            class="flex-1"
             variant="outlined"
-            iconOnly
             severity="secondary"
+            size="large"
+            iconOnly
             aria-label="Previous move"
             v-tooltip.top="'Previous move'"
-            placeholder="Top"
-            @click="$emit('goToPreviousMove')"
+            :disabled="isFirstMove"
+            @click="emit('goToPreviousMove')"
         >
-            <CaretLeft />
+            <AngleLeft />
         </Button>
         <Button
-            class="flex-1"
+            variant="outlined"
+            severity="secondary"
+            size="large"
             iconOnly
-            severity="contrast"
-            aria-label="Spin"
-            v-tooltip.top="'Spin chessboard'"
-            placeholder="Top"
-            @click="$emit('spinChessboard')"
+            aria-label="Flip board"
+            v-tooltip.top="'Flip board'"
+            @click="emit('spinChessboard')"
         >
             <Sync />
         </Button>
         <Button
-            class="flex-1"
             variant="outlined"
-            iconOnly
             severity="secondary"
+            size="large"
+            iconOnly
             aria-label="Next move"
             v-tooltip.top="'Next move'"
-            placeholder="Top"
-            @click="$emit('goToNextMove')"
+            :disabled="isLastMove"
+            @click="emit('goToNextMove')"
         >
-            <CaretRight />
+            <AngleRight />
         </Button>
         <Button
-            class="flex-1"
             variant="outlined"
-            iconOnly
             severity="secondary"
+            size="large"
+            iconOnly
             aria-label="Last move"
             v-tooltip.top="'Last move'"
-            placeholder="Top"
-            @click="$emit('goToLastMove')"
+            :disabled="isLastMove"
+            @click="emit('goToLastMove')"
         >
             <StepForward />
         </Button>
