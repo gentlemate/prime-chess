@@ -1,0 +1,48 @@
+<script setup lang="ts">
+import Bolt from "@primeicons/vue/bolt";
+
+defineProps<{
+    title: string;
+    reason: string;
+    severity: "success" | "danger" | "info";
+    moveCount: number;
+}>();
+
+const gradients = {
+    success: "from-primary-500/30",
+    danger: "from-red-500/30",
+    info: "from-sky-500/30",
+};
+
+const visible = defineModel<boolean>("visible", { required: true });
+</script>
+
+<template>
+    <Dialog
+        v-model:visible="visible"
+        modal
+        dismissableMask
+        :showHeader="false"
+        class="w-md max-w-[92vw] overflow-hidden"
+        :pt="{ content: { class: 'p-0!' } }"
+        :aria-label="title"
+    >
+        <div
+            :class="[
+                'relative grid justify-items-center gap-3 bg-radial-[24rem_14rem_at_50%_0] to-transparent px-7 pt-11 pb-7 text-center',
+                gradients[severity],
+            ]"
+        >
+            <Confetti v-if="severity === 'success'" />
+            <h2 class="text-4xl font-bold tracking-tighter text-white">{{ title }}</h2>
+            <p class="text-surface-300">{{ reason }} in {{ moveCount }} {{ moveCount === 1 ? "move" : "moves" }}</p>
+            <div class="mt-5 grid w-full grid-cols-2 gap-2">
+                <Button class="font-semibold!" @click="navigateTo('/play')">
+                    <Bolt />
+                    New game
+                </Button>
+                <Button severity="secondary" variant="outlined" @click="visible = false">View board</Button>
+            </div>
+        </div>
+    </Dialog>
+</template>

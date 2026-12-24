@@ -15,6 +15,9 @@ const isFirstMove = computed<boolean>(() => props.game.activeHalfmoveIndex === 0
 const isLastMove = computed<boolean>(() => props.game.activeHalfmoveIndex === props.game.algebraicMoves.length);
 
 const result = computed(() => getGameResult(props.game.status, props.playerIndex));
+const moveCount = computed<number>(() => Math.ceil(props.game.algebraicMoves.length / 2));
+const isResultVisible = ref<boolean>(false);
+let resultTimeout: ReturnType<typeof setTimeout> | undefined;
 
 const sides = computed(() => {
     const colors: string[] = ["w", "b"];
@@ -38,6 +41,24 @@ const pastMoveLabel = computed<string | null>(() => {
 const variantLabel = computed<string>(() =>
     store.game?.state.variant === ChessVariant.FischerRandom ? "Fischer random" : "Standard",
 );
+
+watch(
+    () => props.game.status.state,
+    (state) => {
+        clearTimeout(resultTimeout);
+        isResultVisible.value = false;
+
+        if (state !== "ongoing") {
+            resultTimeout = setTimeout(() => {
+                isResultVisible.value = true;
+            }, 600);
+        }
+    },
+);
+
+onBeforeUnmount(() => {
+    clearTimeout(resultTimeout);
+});
 </script>
 
 <template>
@@ -103,5 +124,7 @@ const variantLabel = computed<string>(() =>
 
             <slot name="actions" :is-last-move="isLastMove" />
         </aside>
+
+        <GameResultDialog v-if="result" v-model:visible="isResultVisible" v-bind="result" :move-count="moveCount" />
     </div>
 </template>
