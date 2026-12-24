@@ -14,44 +14,66 @@ const emit = defineEmits<{
     (e: "goToMove", index: number): void;
 }>();
 
-const halfmoveClass = computed(() => ({
-    flexBasis: `${100 / props.playerCount}%`,
-}));
+const listEl = ref<HTMLElement | null>(null);
 
 const fullmoves = computed(() => {
-    const moves: string[][] = [];
+    const moves: { index: number; algebraic: string }[][] = [];
 
     for (let i = 0; i < props.algebraicMoves.length; i += props.playerCount) {
-        moves.push(props.algebraicMoves.slice(i, i + props.playerCount));
+        moves.push(
+            props.algebraicMoves
+                .slice(i, i + props.playerCount)
+                .map((algebraic, offset) => ({ index: i + offset + 1, algebraic })),
+        );
     }
 
     return moves;
 });
+
+const showActiveMove = (): void => {
+    const list = listEl.value;
+    if (!list) return;
+
+    const row = list.querySelector("[aria-current]")?.closest("li");
+    if (!row) {
+        list.scrollTop = 0;
+        return;
+    }
+
+    const rowTop: number = row.offsetTop - list.offsetTop;
+    const rowBottom: number = rowTop + row.offsetHeight;
+
+    if (rowTop < list.scrollTop) {
+        list.scrollTop = rowTop;
+    } else if (rowBottom > list.scrollTop + list.clientHeight) {
+        list.scrollTop = rowBottom - list.clientHeight;
+    }
+};
+
+watch(() => props.activeHalfmoveIndex, showActiveMove, { flush: "post" });
+
+onMounted(showActiveMove);
 </script>
 
 <template>
-    <div class="flex w-full flex-col gap-1">
-        <div class="flex w-full items-center gap-4" v-for="(fullmove, fullmoveIndex) in fullmoves" :key="fullmoveIndex">
-            <div>
-                <span class="text-muted-color text-xs">{{ fullmoveIndex + 1 }}.</span>
-            </div>
-            <div class="flex flex-1 gap-1">
-                <div
-                    :style="halfmoveClass"
-                    :class="[
-                        {
-                            'bg-surface-200 dark:bg-surface-800':
-                                props.playerCount * fullmoveIndex + halfmoveIndex + 1 === props.activeHalfmoveIndex,
-                        },
-                        'hover:bg-surface-200 dark:hover:bg-surface-800 relative cursor-pointer rounded-lg py-1',
-                    ]"
-                    @click="$emit('goToMove', props.playerCount * fullmoveIndex + halfmoveIndex + 1)"
-                    v-for="(halfmove, halfmoveIndex) in fullmove"
-                    :key="halfmoveIndex"
-                >
-                    <span class="relative left-2/5 text-sm">{{ halfmove }}</span>
-                </div>
-            </div>
-        </div>
-    </div>
+    <ol ref="listEl" class="flex flex-col gap-1 overflow-y-auto p-1">
+        <li
+            v-for="(fullmove, fullmoveIndex) in fullmoves"
+            :key="fullmoveIndex"
+            class="grid items-center gap-1"
+            :style="{ gridTemplateColumns: `2.25rem repeat(${playerCount}, minmax(0, 1fr))` }"
+        >
+            <span class="text-surface-400 text-xs">{{ fullmoveIndex + 1 }}</span>
+            <button
+                v-for="halfmove in fullmove"
+                :key="halfmove.index"
+                type="button"
+                class="text-surface-200 hover:bg-surface-800 focus-visible:outline-primary-400 aria-[current=step]:bg-primary-500/15 aria-[current=step]:text-primary-300 cursor-pointer rounded-md px-2.5 py-1 text-left focus-visible:outline-2 aria-[current=step]:font-bold"
+                :aria-current="halfmove.index === activeHalfmoveIndex ? 'step' : undefined"
+                @click="emit('goToMove', halfmove.index)"
+            >
+                {{ halfmove.algebraic }}
+            </button>
+        </li>
+    </ol>
 </template>
