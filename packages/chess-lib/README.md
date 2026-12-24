@@ -119,6 +119,8 @@ interface Chess {
     getLegalMoves(): LegalMoves;
     getHistory(): HistoryEntry[];
     getActivePlayerIndex(): number;
+    getStatus(): GameStatus;
+    hasMatingMaterial(color: string): boolean;
     isLegalMove(from: string, to: string): boolean;
     tryMove(from: string, to: string, promotion?: PromotionPiece): Move | null;
     cancelLastMove(): Move | null;

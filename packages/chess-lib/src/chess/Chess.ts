@@ -191,6 +191,28 @@ export class Chess {
         return false;
     }
 
+    hasMatingMaterial(color: string): boolean {
+        const pieceSquares = [...this.chessboard.squares.values()].filter(
+            (square) => square.piece?.color === color && square.piece.getName() !== PieceName.King,
+        );
+        const pieceNames: PieceName[] = pieceSquares.map((square) => square.piece!.getName());
+
+        if (pieceNames.length === 0) {
+            return false;
+        }
+
+        if (pieceNames.length === 1 && pieceNames[0] === PieceName.Knight) {
+            return false;
+        }
+
+        if (pieceNames.every((name) => name === PieceName.Bishop)) {
+            const squareColors = new Set(pieceSquares.map((square) => (square.position.x + square.position.y) % 2));
+            return squareColors.size > 1;
+        }
+
+        return true;
+    }
+
     storeHistoryEntry(move: MoveDTO, enPassantTarget: string | null): void {
         const activePlayer: Player = this.getActivePlayer();
         const fen: Fen = new Fen(

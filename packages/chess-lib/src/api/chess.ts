@@ -15,6 +15,7 @@ export interface IChess {
     getHistory(): HistoryEntry[];
     getActivePlayerIndex(): number;
     getStatus(): GameStatus;
+    hasMatingMaterial(color: string): boolean;
     isLegalMove(from: string, to: string): boolean;
     tryMove(from: string, to: string, promotion?: PromotionPiece): MoveDTO | null;
     cancelLastMove(): MoveDTO | null;
@@ -29,6 +30,7 @@ function createPublicApi(chess: Chess): IChess {
         getHistory: () => [...chess.history],
         getActivePlayerIndex: () => chess.activePlayerIndex,
         getStatus: (): GameStatus => chess.getStatus(),
+        hasMatingMaterial: (color: string): boolean => chess.hasMatingMaterial(color),
         isLegalMove: (from: string, to: string): boolean => chess.isLegalMove(from, to),
         tryMove: (from: string, to: string, promotion?: PromotionPiece): MoveDTO | null =>
             chess.tryMove(from, to, promotion),

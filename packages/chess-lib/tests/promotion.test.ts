@@ -61,3 +61,19 @@ describe("Promotion", () => {
         expect(board.toFen()).toBe(fen.split(" ")[0]);
     });
 });
+
+describe("Mating material", () => {
+    it.each([
+        ["a lone king", "4k3/pppp4/8/8/8/8/8/4K3 w - - 0 1", false],
+        ["a single knight", "4k3/pppp4/8/8/8/8/8/4KN2 w - - 0 1", false],
+        ["a single bishop", "4k3/pppp4/8/8/8/8/8/4KB2 w - - 0 1", false],
+        ["bishops on the same color", "4k3/pppp4/8/8/8/3B4/8/4KB2 w - - 0 1", false],
+        ["a pair of bishops", "4k3/pppp4/8/8/8/8/8/2B1KB2 w - - 0 1", true],
+        ["a bishop and a knight", "4k3/pppp4/8/8/8/8/8/4KBN1 w - - 0 1", true],
+        ["a pawn", "4k3/pppp4/8/8/8/8/4P3/4K3 w - - 0 1", true],
+        ["a rook", "4k3/pppp4/8/8/8/8/8/R3K3 w - - 0 1", true],
+    ])("should handle %s", (_, position, expected) => {
+        expect(chess.fromFen(position).hasMatingMaterial("w")).toBe(expected);
+        expect(chess.fromFen(position).hasMatingMaterial("b")).toBe(true);
+    });
+});
