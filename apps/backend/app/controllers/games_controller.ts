@@ -2,7 +2,7 @@ import type { HttpContext } from "@adonisjs/core/http";
 import transmit from "@adonisjs/transmit/services/main";
 import { type Game } from "../types/game.js";
 import { chess, type HistoryEntry } from "@primechess/chess-lib";
-import { ChessVariant, type GameSession, type GameState } from "@primechess/types";
+import { ChessVariant, type GameOutcome, type GameSession, type GameState } from "@primechess/types";
 
 export default class GamesController {
     private static games = new Map<string, Game>();
@@ -21,6 +21,8 @@ export default class GamesController {
             variant,
             chess: variant === ChessVariant.FischerRandom ? chess.fischerRandom() : chess.new(),
             uids: [uid],
+            drawOfferIndex: null,
+            outcome: null,
         };
 
         GamesController.games.set(gameId, game);
@@ -72,25 +74,15 @@ export default class GamesController {
         };
     }
 
-    public async move({ params, request, response }: HttpContext) {
-        const uid = request.header("x-uid");
-        if (!uid) {
-            return response.status(401).send({ error: "Missing UID" });
-        }
+    public async move(ctx: HttpContext) {
+        const player = this.findPlayer(ctx);
+        if (!player) return;
 
+        const { request, response } = ctx;
+        const { game, playerIndex } = player;
         const { from, to, promotion } = request.only(["from", "to", "promotion"]);
-        const gameId = params.id;
 
-        const game = GamesController.games.get(gameId);
-        if (!game) {
-            return response.status(404).send({ error: "Game not found" });
-        }
-
-        if (game.uids.length < 2) {
-            return response.status(409).send({ error: "Game has not started" });
-        }
-
-        if (game.uids[game.chess.getActivePlayerIndex()] !== uid) {
+        if (game.chess.getActivePlayerIndex() !== playerIndex) {
             return response.status(403).send({ error: "Not your turn" });
         }
 
@@ -98,6 +90,8 @@ export default class GamesController {
         if (!move) {
             return response.status(422).send({ error: "Illegal move", from, to });
         }
+
+        if (game.drawOfferIndex !== playerIndex || this.isOver(game)) game.drawOfferIndex = null;
 
         const data = {
             move: { from, to, promotion: move.promotion },
@@ -107,6 +101,92 @@ export default class GamesController {
         this.broadcast(game, "move", data);
 
         return data;
+    }
+
+    public async resign(ctx: HttpContext) {
+        const player = this.findPlayer(ctx);
+        if (!player) return;
+
+        const { game, playerIndex } = player;
+        this.finish(game, { state: "resignation", winner: this.getColor(1 - playerIndex) });
+
+        return this.getSession(game);
+    }
+
+    public async offerDraw(ctx: HttpContext) {
+        const player = this.findPlayer(ctx);
+        if (!player) return;
+
+        const { game, playerIndex } = player;
+
+        if (game.drawOfferIndex === null) {
+            game.drawOfferIndex = playerIndex;
+            this.broadcast(game, "update");
+        } else if (game.drawOfferIndex !== playerIndex) {
+            this.finish(game, { state: "draw", reason: "agreement" });
+        }
+
+        return this.getSession(game);
+    }
+
+    public async declineDraw(ctx: HttpContext) {
+        const player = this.findPlayer(ctx);
+        if (!player) return;
+
+        const { game, playerIndex } = player;
+
+        if (game.drawOfferIndex === 1 - playerIndex) {
+            game.drawOfferIndex = null;
+            this.broadcast(game, "update");
+        }
+
+        return this.getSession(game);
+    }
+
+    private findPlayer({ params, request, response }: HttpContext): { game: Game; playerIndex: number } | null {
+        const uid = request.header("x-uid");
+        if (!uid) {
+            response.status(401).send({ error: "Missing UID" });
+            return null;
+        }
+
+        const game = GamesController.games.get(params.id);
+        if (!game) {
+            response.status(404).send({ error: "Game not found" });
+            return null;
+        }
+
+        const playerIndex = game.uids.indexOf(uid);
+        if (playerIndex === -1) {
+            response.status(403).send({ error: "Not a player of this game" });
+            return null;
+        }
+
+        if (game.uids.length < 2) {
+            response.status(409).send({ error: "Game has not started" });
+            return null;
+        }
+
+        if (this.isOver(game)) {
+            response.status(409).send({ error: "Game is over" });
+            return null;
+        }
+
+        return { game, playerIndex };
+    }
+
+    private finish(game: Game, outcome: GameOutcome): void {
+        game.outcome = outcome;
+        game.drawOfferIndex = null;
+        this.broadcast(game, "update");
+    }
+
+    private isOver(game: Game): boolean {
+        return game.outcome !== null || game.chess.getStatus().state !== "ongoing";
+    }
+
+    private getColor(playerIndex: number): "w" | "b" {
+        return playerIndex === 0 ? "w" : "b";
     }
 
     private getState(game: Game): GameState {
@@ -120,12 +200,15 @@ export default class GamesController {
                 to: move!.toSquare,
                 promotion: move!.promotion,
             })),
+            outcome: game.outcome,
         };
     }
 
     private getSession(game: Game): GameSession {
         return {
             hasStarted: game.uids.length === 2,
+            drawOfferIndex: game.drawOfferIndex,
+            outcome: game.outcome,
         };
     }
 

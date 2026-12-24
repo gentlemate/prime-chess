@@ -1,14 +1,21 @@
 import type { DrawReason, GameStatus } from "@primechess/chess-lib";
+import type { GameOutcome } from "@primechess/types";
 
-const drawReasons: Record<DrawReason, string> = {
+const winReasons = {
+    checkmate: "Checkmate",
+    resignation: "Resignation",
+};
+
+const drawReasons: Record<DrawReason | "agreement", string> = {
     stalemate: "Stalemate",
     "fifty-move-rule": "Fifty-move rule",
     "threefold-repetition": "Threefold repetition",
     "insufficient-material": "Insufficient material",
+    agreement: "Agreement",
 };
 
 export default function (
-    status: GameStatus,
+    status: GameStatus | GameOutcome,
     playerIndex?: number,
 ): { title: string; reason: string; severity: "success" | "danger" | "info" } | null {
     if (status.state === "ongoing") return null;
@@ -17,13 +24,15 @@ export default function (
         return { title: "Draw", reason: drawReasons[status.reason], severity: "info" };
     }
 
+    const reason: string = winReasons[status.state];
+
     if (playerIndex === undefined) {
-        return { title: status.winner === "w" ? "White wins" : "Black wins", reason: "Checkmate", severity: "success" };
+        return { title: status.winner === "w" ? "White wins" : "Black wins", reason, severity: "success" };
     }
 
     const isWon: boolean = (status.winner === "w" ? 0 : 1) === playerIndex;
 
     return isWon
-        ? { title: "You won", reason: "Checkmate", severity: "success" }
-        : { title: "You lost", reason: "Checkmate", severity: "danger" };
+        ? { title: "You won", reason, severity: "success" }
+        : { title: "You lost", reason, severity: "danger" };
 }

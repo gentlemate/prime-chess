@@ -16,3 +16,6 @@ const GamesController = () => import("#controllers/games_controller");
 router.post("/games/create", [GamesController, "create"]);
 router.post("/games/:id/join", [GamesController, "join"]);
 router.post("/games/:id/move", [GamesController, "move"]);
+router.post("/games/:id/resign", [GamesController, "resign"]);
+router.post("/games/:id/draw", [GamesController, "offerDraw"]);
+router.post("/games/:id/draw/decline", [GamesController, "declineDraw"]);

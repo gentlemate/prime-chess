@@ -3,7 +3,7 @@ import type { GameSession, Move as PlayedMove, PromotionPiece } from "@primeches
 import { ApiService } from "~/services/ApiService";
 
 type SessionEvent = {
-    event: "player-joined";
+    event: "player-joined" | "update";
     session: GameSession;
 };
 
@@ -23,8 +23,17 @@ export function useChessOnline(gameId: string) {
     const session = ref<GameSession | null>(null);
 
     const isWaiting = computed<boolean>(() => session.value?.hasStarted === false);
+    const isPlaying = computed<boolean>(
+        () => session.value?.hasStarted === true && core.status.value.state === "ongoing",
+    );
     const canMove = computed<boolean>(
-        () => core.canMove.value && !isWaiting.value && playerIndex.value === core.activePlayerIndex.value,
+        () => core.canMove.value && isPlaying.value && playerIndex.value === core.activePlayerIndex.value,
+    );
+    const isDrawOffered = computed<boolean>(
+        () => session.value !== null && session.value.drawOfferIndex === playerIndex.value,
+    );
+    const isDrawReceived = computed<boolean>(
+        () => session.value !== null && session.value.drawOfferIndex !== null && !isDrawOffered.value,
     );
 
     let isLoaded = false;
@@ -68,6 +77,8 @@ export function useChessOnline(gameId: string) {
 
     function applySession(data: GameSession): void {
         session.value = data;
+        core.outcome.value = data.outcome;
+        if (data.outcome) store.storeOutcome(data.outcome);
     }
 
     function applyEvent(data: SessionEvent | MoveEvent): void {
@@ -90,11 +101,11 @@ export function useChessOnline(gameId: string) {
         applySession(data.session);
     }
 
-    async function tryMove(from: string, to: string, promotion?: PromotionPiece): Promise<void> {
+    async function act(action: Promise<void>): Promise<void> {
         try {
-            await ApiService.move(gameId, { from, to, promotion });
+            await action;
         } catch (error) {
-            console.error("Failed to play move.", error);
+            console.error("The server refused the action.", error);
         }
     }
 
@@ -102,7 +113,14 @@ export function useChessOnline(gameId: string) {
         ...core,
         playerIndex,
         isWaiting,
+        isPlaying,
+        isDrawOffered,
+        isDrawReceived,
         canMove,
-        tryMove,
+        tryMove: (from: string, to: string, promotion?: PromotionPiece) =>
+            act(ApiService.move(gameId, { from, to, promotion })),
+        resign: () => act(ApiService.resign(gameId)),
+        offerDraw: () => act(ApiService.offerDraw(gameId)),
+        declineDraw: () => act(ApiService.declineDraw(gameId)),
     };
 }

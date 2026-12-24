@@ -64,12 +64,28 @@ export class ApiService {
         return await response.json();
     }
 
-    static async move(gameId: string, move: Move): Promise<void> {
+    static move(gameId: string, move: Move): Promise<void> {
+        return this.act(gameId, "move", move);
+    }
+
+    static resign(gameId: string): Promise<void> {
+        return this.act(gameId, "resign");
+    }
+
+    static offerDraw(gameId: string): Promise<void> {
+        return this.act(gameId, "draw");
+    }
+
+    static declineDraw(gameId: string): Promise<void> {
+        return this.act(gameId, "draw/decline");
+    }
+
+    private static async act(gameId: string, action: string, body: object = {}): Promise<void> {
         const { $apiBaseUrl } = useNuxtApp();
-        const response = await fetch(`${$apiBaseUrl}/games/${gameId}/move`, {
+        const response = await fetch(`${$apiBaseUrl}/games/${gameId}/${action}`, {
             method: "POST",
             headers: this.getHeaders(),
-            body: JSON.stringify(move),
+            body: JSON.stringify(body),
         });
 
         if (!response.ok) {

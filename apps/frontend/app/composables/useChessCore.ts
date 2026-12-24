@@ -1,4 +1,4 @@
-import { ChessVariant, type GameState, type PromotionPiece } from "@primechess/types";
+import { ChessVariant, type GameOutcome, type GameState, type PromotionPiece } from "@primechess/types";
 import { useSettings } from "./useSettings";
 import {
     chess,
@@ -22,7 +22,9 @@ export function useChessCore(state: GameState | null = null) {
     let players: Player[] = game.value.players;
     const activePlayerIndex = ref<number>(game.value.getActivePlayerIndex());
     const legalMoves = ref<LegalMoves>(game.value.getLegalMoves());
-    const status = ref<GameStatus>(game.value.getStatus());
+    const boardStatus = ref<GameStatus>(game.value.getStatus());
+    const outcome = ref<GameOutcome | null>(state?.outcome ?? null);
+    const status = computed<GameStatus | GameOutcome>(() => outcome.value ?? boardStatus.value);
     const canMove = computed<boolean>(() => isActiveMoveTheLast() && status.value.state === "ongoing");
 
     // History
@@ -76,6 +78,7 @@ export function useChessCore(state: GameState | null = null) {
         players = game.value.players;
         history.value = game.value.getHistory();
         board.value = game.value.getChessboard();
+        outcome.value = state.outcome;
         updateInternalState();
     }
 
@@ -86,7 +89,7 @@ export function useChessCore(state: GameState | null = null) {
     function updateInternalState(): void {
         history.value = game.value.getHistory();
         legalMoves.value = game.value.getLegalMoves();
-        status.value = game.value.getStatus();
+        boardStatus.value = game.value.getStatus();
         activePlayerIndex.value = game.value.getActivePlayerIndex();
         algebraicMoves.value = history.value.slice(1).map((entry) => entry.move?.algebraic ?? "");
         if (isActiveMoveTheLast()) {
@@ -173,6 +176,7 @@ export function useChessCore(state: GameState | null = null) {
         activePlayerIndex,
         legalMoves,
         status,
+        outcome,
         canMove,
         algebraicMoves,
         activeHalfmoveIndex,
