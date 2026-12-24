@@ -1,3 +1,17 @@
 @import "tailwindcss";
 @import "tailwindcss-primeui";
 @custom-variant dark (&:where(.p-dark, .p-dark *));
+
+@theme {
+    --font-sans: "JetBrains Mono Variable", ui-monospace, Consolas, monospace;
+}
+
+@layer base {
+    html {
+        font-variant-ligatures: none;
+    }
+
+    body {
+        @apply bg-surface-950 text-surface-200;
+    }
+}

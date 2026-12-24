@@ -1,11 +1,6 @@
 <script setup lang="ts">
-import Moon from "@primeicons/vue/moon";
-import Sun from "@primeicons/vue/sun";
-
 const {
     resetSettings,
-    isDarkMode,
-    toggleDarkMode,
     getColors,
     getChessboardColor,
     setChessboardColor,
@@ -45,20 +40,6 @@ const pieceAnimation = computed({
 
 <template>
     <div class="flex flex-col gap-4">
-        <label class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-muted-color">Dark mode toggle :</span>
-            <Button
-                variant="outlined"
-                iconOnly
-                severity="contrast"
-                aria-label="Toggle dark mode"
-                @click="toggleDarkMode"
-            >
-                <Moon v-if="isDarkMode()" />
-                <Sun v-else />
-            </Button>
-        </label>
-
         <label class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-muted-color">Chessboard color :</span>
             <Select

@@ -11,7 +11,13 @@ export default defineNuxtConfig({
             PRIMEUI_LICENSE: "",
         },
     },
-    css: ["~/app.css"],
+    app: {
+        head: {
+            title: "prime-chess",
+            htmlAttrs: { lang: "en", class: "p-dark" },
+        },
+    },
+    css: ["@fontsource-variable/jetbrains-mono/wght.css", "~/app.css"],
     vite: {
         plugins: [tailwindcss()],
     },

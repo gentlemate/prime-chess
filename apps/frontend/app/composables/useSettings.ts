@@ -27,7 +27,6 @@ const colorClassNames: SquareColors[] = [
 ];
 
 const defaultSettings: UserSettings = {
-    darkMode: false,
     chessboardColor: colorClassNames.find((color) => color.name === "blue") ?? colorClassNames[0]!,
     chessboardSpin: false,
     pieceAnimation: true,
@@ -39,16 +38,7 @@ export function useSettings() {
     }));
 
     const resetSettings = (): void => {
-        userSettings.value = { ...defaultSettings, darkMode: userSettings.value.darkMode };
-    };
-
-    const isDarkMode = (): boolean => {
-        return userSettings.value.darkMode;
-    };
-
-    const toggleDarkMode = (): void => {
-        userSettings.value.darkMode = !userSettings.value.darkMode;
-        document.documentElement.classList.toggle("p-dark", userSettings.value.darkMode);
+        userSettings.value = { ...defaultSettings };
     };
 
     const getColors = (): SquareColors[] => {
@@ -79,20 +69,9 @@ export function useSettings() {
         userSettings.value.pieceAnimation = !userSettings.value.pieceAnimation;
     };
 
-    onMounted(() => {
-        const hasDarkClass: boolean = document.documentElement.classList.contains("p-dark");
-        const prefersDark: boolean = window.matchMedia("(prefers-color-scheme: dark)").matches;
-
-        userSettings.value.darkMode = hasDarkClass || prefersDark;
-
-        document.documentElement.classList.toggle("p-dark", userSettings.value.darkMode);
-    });
-
     return {
         userSettings,
         resetSettings,
-        isDarkMode,
-        toggleDarkMode,
         getColors,
         getChessboardColor,
         setChessboardColor,
