@@ -79,6 +79,7 @@ export function useChessCore(state: GameState | null = null) {
         history.value = game.value.getHistory();
         board.value = game.value.getChessboard();
         outcome.value = state.outcome;
+        activeHalfmoveIndex.value = lastHalfmoveIndex.value;
         updateInternalState();
     }
 

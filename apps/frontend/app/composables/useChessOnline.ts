@@ -51,6 +51,7 @@ export function useChessOnline(gameId: string) {
 
             await sync();
             core.playerInFrontIndex.value = playerIndex.value ?? 0;
+            document.addEventListener("visibilitychange", resync);
         } catch (error) {
             console.error("Failed to join game.", error);
             navigateTo("/");
@@ -58,21 +59,39 @@ export function useChessOnline(gameId: string) {
     });
 
     onUnmounted(() => {
+        document.removeEventListener("visibilitychange", resync);
         unsubscribe?.();
     });
 
     async function sync(): Promise<void> {
         isLoaded = false;
-        const data = await ApiService.joinGame(gameId);
-        playerIndex.value = data.playerIndex;
-        core.loadState(data.state);
-        applySession(data.session);
-        store.storeGame("online", { id: data.gameId, state: data.state });
-        isLoaded = true;
+
+        try {
+            const data = await ApiService.joinGame(gameId);
+            const isUpToDate: boolean =
+                playerIndex.value !== undefined && data.state.moves.length === core.algebraicMoves.value.length;
+
+            playerIndex.value = data.playerIndex;
+            if (!isUpToDate) core.loadState(data.state);
+            applySession(data.session);
+            store.storeGame("online", { id: data.gameId, state: data.state });
+        } finally {
+            isLoaded = true;
+        }
 
         const queued = pendingEvents;
         pendingEvents = [];
+        if (queued.some((data) => data.event !== "move")) {
+            await sync();
+            return;
+        }
         queued.forEach(applyEvent);
+    }
+
+    function resync(): void {
+        if (document.visibilityState !== "visible" || !isLoaded) return;
+
+        sync().catch((error) => console.error("Failed to resync game.", error));
     }
 
     function applySession(data: GameSession): void {
