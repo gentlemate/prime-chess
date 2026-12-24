@@ -2,3 +2,4 @@ export * from "./ChessVariant.js";
 export * from "./GameSession.js";
 export * from "./GameState.js";
 export * from "./Move.js";
+export * from "./TimeControl.js";

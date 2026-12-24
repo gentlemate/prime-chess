@@ -1,5 +1,10 @@
 export type GameOutcome = { state: "resignation"; winner: "w" | "b" } | { state: "draw"; reason: "agreement" };
 
+export type ClockState = {
+    times: number[];
+    runningIndex: number | null;
+};
+
 export type GameSession = {
     hasStarted: boolean;
     drawOfferIndex: number | null;
