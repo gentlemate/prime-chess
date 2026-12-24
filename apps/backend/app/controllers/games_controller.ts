@@ -2,7 +2,7 @@ import type { HttpContext } from "@adonisjs/core/http";
 import transmit from "@adonisjs/transmit/services/main";
 import { type Game } from "../types/game.js";
 import { chess, type HistoryEntry } from "@primechess/chess-lib";
-import { ChessVariant } from "@primechess/types";
+import { ChessVariant, type GameSession, type GameState } from "@primechess/types";
 
 export default class GamesController {
     private static games = new Map<string, Game>();
@@ -27,20 +27,11 @@ export default class GamesController {
 
         console.log(`[Game Created] Game ID: ${gameId}, UID: ${uid}`);
 
-        const history: HistoryEntry[] = game.chess.getHistory();
-
         return {
             gameId,
             playerIndex: 0,
-            state: {
-                variant: variant,
-                initialFen: history[0].fen,
-                moves: history.slice(1).map((entry) => ({
-                    from: entry.move?.fromSquare,
-                    to: entry.move?.toSquare,
-                    promotion: entry.move?.promotion,
-                })),
-            },
+            state: this.getState(game),
+            session: this.getSession(game),
         };
     }
 
@@ -67,25 +58,17 @@ export default class GamesController {
 
             if (game.uids.length === 2) {
                 console.log(`[Game Started] Game ID: ${gameId}`);
+                this.broadcast(game, "player-joined");
             }
         } else {
             console.log(`[Player Reconnected] Game ID: ${gameId}, UID: ${uid}`);
         }
 
-        const history: HistoryEntry[] = game.chess.getHistory();
-
         return {
             gameId,
             playerIndex: game.uids.indexOf(uid),
-            state: {
-                variant: game.variant,
-                initialFen: history[0].fen,
-                moves: history.slice(1).map((entry) => ({
-                    from: entry.move?.fromSquare,
-                    to: entry.move?.toSquare,
-                    promotion: entry.move?.promotion,
-                })),
-            },
+            state: this.getState(game),
+            session: this.getSession(game),
         };
     }
 
@@ -116,16 +99,37 @@ export default class GamesController {
             return response.status(422).send({ error: "Illegal move", from, to });
         }
 
-        const data: object = {
+        const data = {
             move: { from, to, promotion: move.promotion },
             ply: game.chess.getHistory().length - 1,
         };
 
-        transmit.broadcast(`games/${gameId}`, {
-            event: "move",
-            ...data,
-        });
+        this.broadcast(game, "move", data);
 
         return data;
+    }
+
+    private getState(game: Game): GameState {
+        const history: HistoryEntry[] = game.chess.getHistory();
+
+        return {
+            variant: game.variant,
+            initialFen: history[0].fen,
+            moves: history.slice(1).map(({ move }) => ({
+                from: move!.fromSquare,
+                to: move!.toSquare,
+                promotion: move!.promotion,
+            })),
+        };
+    }
+
+    private getSession(game: Game): GameSession {
+        return {
+            hasStarted: game.uids.length === 2,
+        };
+    }
+
+    private broadcast(game: Game, event: string, data: object = {}): void {
+        transmit.broadcast(`games/${game.id}`, { event, ...data, session: this.getSession(game) });
     }
 }
