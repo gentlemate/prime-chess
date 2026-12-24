@@ -26,7 +26,14 @@ const emit = defineEmits<{
     (e: "tryMove", from: string, to: string): void;
 }>();
 
+const boardEl = ref<HTMLElement | null>(null);
 const fromSquare = ref<string | null>(null);
+
+const { skipNextAnimation } = usePieceAnimation(
+    boardEl,
+    () => props.squares,
+    () => props.activeMove,
+);
 
 const gridStyle = computed(() => ({
     gridTemplateColumns: `repeat(${props.columns.length}, ${100 / props.columns.length}%)`,
@@ -91,6 +98,7 @@ const onDragEnd = (from: string, to: string | null): void => {
     }
 
     if (isLegalSquare(to)) {
+        skipNextAnimation(to);
         emit("tryMove", from, to);
     }
 
@@ -99,7 +107,7 @@ const onDragEnd = (from: string, to: string | null): void => {
 </script>
 
 <template>
-    <div id="chessboard" class="relative grid aspect-square h-full w-full" :style="gridStyle">
+    <div id="chessboard" ref="boardEl" class="relative grid aspect-square h-full w-full" :style="gridStyle">
         <template v-for="(row, y) in rows" :key="row">
             <template v-for="(column, x) in columns" :key="column">
                 <Square
