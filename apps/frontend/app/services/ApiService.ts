@@ -1,5 +1,12 @@
 import { Transmit } from "@adonisjs/transmit-client";
-import { ChessVariant, type GameState, type Move } from "@primechess/types";
+import { ChessVariant, type GameSession, type GameState, type Move } from "@primechess/types";
+
+interface OnlineGame {
+    gameId: string;
+    playerIndex: number;
+    state: GameState;
+    session: GameSession;
+}
 
 export class ApiService {
     private static uid: string | null = null;
@@ -26,11 +33,7 @@ export class ApiService {
         };
     }
 
-    static async createGame(variant: ChessVariant = ChessVariant.Standard): Promise<{
-        gameId: string;
-        playerIndex: number;
-        state: GameState;
-    }> {
+    static async createGame(variant: ChessVariant = ChessVariant.Standard): Promise<OnlineGame> {
         const { $apiBaseUrl } = useNuxtApp();
         const response = await fetch(`${$apiBaseUrl}/games/create`, {
             method: "POST",
@@ -46,11 +49,7 @@ export class ApiService {
         return await response.json();
     }
 
-    static async joinGame(gameId: string): Promise<{
-        gameId: string;
-        playerIndex: number;
-        state: GameState;
-    }> {
+    static async joinGame(gameId: string): Promise<OnlineGame> {
         const { $apiBaseUrl } = useNuxtApp();
         const response = await fetch(`${$apiBaseUrl}/games/${gameId}/join`, {
             method: "POST",
@@ -79,7 +78,7 @@ export class ApiService {
         }
     }
 
-    static async subscribe(gameId: string, onMessage: (data: any) => void): Promise<() => void> {
+    static async subscribe(gameId: string, onMessage: (data: any) => void): Promise<() => Promise<void>> {
         if (!this.transmit) {
             const { $apiBaseUrl } = useNuxtApp();
             this.transmit = new Transmit({
@@ -91,9 +90,9 @@ export class ApiService {
         const stopListening = subscription.onMessage(onMessage);
         await subscription.create();
 
-        return () => {
+        return async () => {
             stopListening();
-            subscription.delete();
+            await subscription.delete();
         };
     }
 }

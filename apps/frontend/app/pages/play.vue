@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import Bolt from "@primeicons/vue/bolt";
+import Check from "@primeicons/vue/check";
+import Copy from "@primeicons/vue/copy";
 import Desktop from "@primeicons/vue/desktop";
 import FaceSmile from "@primeicons/vue/face-smile";
 import MicrochipAi from "@primeicons/vue/microchip-ai";
@@ -11,7 +13,9 @@ definePageMeta({ title: "Create a game" });
 
 type OpponentType = "local" | "friend" | "anybody" | "computer";
 
-const { isLoading, hasError, createLocalGame, createOnlineGame } = useCreateGame();
+const route = useRoute();
+const requestUrl = useRequestURL();
+const { isLoading, hasError, invitedGameId, createLocalGame, createOnlineGame, stopWaiting } = useCreateGame();
 
 const opponents = [
     {
@@ -71,9 +75,15 @@ const speeds = [
 const rings: string[] = ["inset-0", "inset-[12.5%]", "inset-1/4", "inset-[37.5%]"];
 
 const ringsEl = ref<HTMLElement | null>(null);
-const opponentType = ref<OpponentType>("local");
+const inviteEl = ref<HTMLElement | null>(null);
+const opponentType = ref<OpponentType>(route.query.opponent === "friend" ? "friend" : "local");
 const opponent = computed(() => opponents.find((option) => option.type === opponentType.value)!);
 const variant = ref(variants[0]!);
+
+const isWaiting = computed<boolean>(() => invitedGameId.value !== null);
+const inviteLink = computed<string>(() => `${requestUrl.origin}/online/${invitedGameId.value}`);
+const isCopied = ref<boolean>(false);
+let copiedTimeout: ReturnType<typeof setTimeout> | undefined;
 
 const createGame = async (): Promise<void> => {
     if (opponent.value.type === "friend") {
@@ -82,6 +92,32 @@ const createGame = async (): Promise<void> => {
         await createLocalGame(variant.value.type);
     }
 };
+
+const copyLink = async (): Promise<void> => {
+    try {
+        await navigator.clipboard.writeText(inviteLink.value);
+        isCopied.value = true;
+        clearTimeout(copiedTimeout);
+        copiedTimeout = setTimeout(() => {
+            isCopied.value = false;
+        }, 2000);
+    } catch {
+        inviteEl.value?.querySelector("input")?.select();
+    }
+};
+
+watch(
+    invitedGameId,
+    (gameId) => {
+        isCopied.value = false;
+        if (gameId) inviteEl.value?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    },
+    { flush: "post" },
+);
+
+onBeforeUnmount(() => {
+    clearTimeout(copiedTimeout);
+});
 
 useAnimations(ringsEl, () => {
     gsap.to(".sweep", { rotation: 360, duration: 9, ease: "none", repeat: -1 });
@@ -117,7 +153,7 @@ useAnimations(ringsEl, () => {
                             :inputId="`opponent-${option.type}`"
                             name="opponent"
                             :value="option.type"
-                            :disabled="!option.isAvailable"
+                            :disabled="!option.isAvailable || isWaiting"
                         />
                     </label>
                 </div>
@@ -129,6 +165,7 @@ useAnimations(ringsEl, () => {
                         :options="variants"
                         optionLabel="name"
                         :allowEmpty="false"
+                        :disabled="isWaiting"
                         fluid
                         aria-label="Variant"
                     />
@@ -163,7 +200,14 @@ useAnimations(ringsEl, () => {
                     >The game could not be created. Try again in a moment.</Message
                 >
 
-                <Button size="large" fluid class="mt-auto font-semibold!" :loading="isLoading" @click="createGame">
+                <Button
+                    size="large"
+                    fluid
+                    class="mt-auto font-semibold!"
+                    :loading="isLoading"
+                    :disabled="isWaiting"
+                    @click="createGame"
+                >
                     <Bolt v-if="!isLoading" />
                     {{ opponent.action }}
                 </Button>
@@ -189,15 +233,34 @@ useAnimations(ringsEl, () => {
                     ></div>
                 </div>
                 <div
-                    class="from-surface-950 relative grid max-w-md justify-items-center gap-4 rounded-2xl bg-radial-[closest-side] from-60% to-transparent p-8 text-center"
+                    ref="inviteEl"
+                    class="from-surface-950 relative grid w-full max-w-md justify-items-center gap-4 rounded-2xl bg-radial-[closest-side] from-60% to-transparent p-8 text-center"
                     aria-live="polite"
                 >
                     <span class="bg-primary/15 text-primary grid size-16 place-items-center rounded-full">
                         <component :is="opponent.icon" class="size-7!" />
                     </span>
-                    <h2 class="text-xl font-semibold text-white">{{ opponent.heading }}</h2>
-                    <p class="text-surface-300 text-balance">{{ opponent.description }}</p>
-                    <Tag severity="info">{{ variant.name }}</Tag>
+                    <template v-if="isWaiting">
+                        <h2 class="text-xl font-semibold text-white">Send this link to your friend</h2>
+                        <InputGroup>
+                            <InputText :modelValue="inviteLink" readonly aria-label="Invite link" />
+                            <Button class="shrink-0 font-semibold!" @click="copyLink">
+                                <Check v-if="isCopied" />
+                                <Copy v-else />
+                                {{ isCopied ? "Copied" : "Copy" }}
+                            </Button>
+                        </InputGroup>
+                        <p class="text-surface-300 flex items-center gap-2.5">
+                            <span class="bg-primary-400 size-2 shrink-0 rounded-full motion-safe:animate-pulse"></span>
+                            Waiting for your friend
+                        </p>
+                        <Button severity="secondary" variant="outlined" @click="stopWaiting">Cancel</Button>
+                    </template>
+                    <template v-else>
+                        <h2 class="text-xl font-semibold text-white">{{ opponent.heading }}</h2>
+                        <p class="text-surface-300 text-balance">{{ opponent.description }}</p>
+                        <Tag severity="info">{{ variant.name }}</Tag>
+                    </template>
                 </div>
             </template>
         </Card>

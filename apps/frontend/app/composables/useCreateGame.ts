@@ -5,6 +5,10 @@ export function useCreateGame() {
     const store = useChessStore();
     const isLoading = ref<boolean>(false);
     const hasError = ref<boolean>(false);
+    const invitedGameId = ref<string | null>(null);
+
+    let unsubscribe: (() => Promise<void>) | null = null;
+    let isUnmounted = false;
 
     async function createLocalGame(variant: ChessVariant): Promise<void> {
         store.storeGame("local", { variant });
@@ -16,9 +20,18 @@ export function useCreateGame() {
         hasError.value = false;
 
         try {
-            const data = await ApiService.createGame(variant);
-            store.storeGame("online", { id: data.gameId, state: data.state });
-            await navigateTo(`/online/${data.gameId}`);
+            const { gameId } = await ApiService.createGame(variant);
+            const stopListening = await ApiService.subscribe(gameId, (data: any) => {
+                if (data?.event === "player-joined") openInvitedGame(gameId);
+            });
+
+            if (isUnmounted) {
+                await stopListening();
+                return;
+            }
+
+            unsubscribe = stopListening;
+            invitedGameId.value = gameId;
         } catch (error) {
             hasError.value = true;
             console.error("Failed to create game.", error);
@@ -27,10 +40,49 @@ export function useCreateGame() {
         }
     }
 
+    async function stopWaiting(): Promise<void> {
+        const stopListening = unsubscribe;
+
+        unsubscribe = null;
+        invitedGameId.value = null;
+        await stopListening?.();
+    }
+
+    async function openInvitedGame(gameId: string): Promise<void> {
+        if (invitedGameId.value !== gameId) return;
+
+        await stopWaiting();
+        if (!isUnmounted) await navigateTo(`/online/${gameId}`);
+    }
+
+    async function checkInvitedGame(): Promise<void> {
+        const gameId: string | null = invitedGameId.value;
+        if (!gameId || document.visibilityState !== "visible") return;
+
+        try {
+            const { session } = await ApiService.joinGame(gameId);
+            if (session.hasStarted) await openInvitedGame(gameId);
+        } catch (error) {
+            console.error("Failed to check the invited game.", error);
+        }
+    }
+
+    onMounted(() => {
+        document.addEventListener("visibilitychange", checkInvitedGame);
+    });
+
+    onBeforeUnmount(() => {
+        isUnmounted = true;
+        document.removeEventListener("visibilitychange", checkInvitedGame);
+        stopWaiting();
+    });
+
     return {
         isLoading,
         hasError,
+        invitedGameId,
         createLocalGame,
         createOnlineGame,
+        stopWaiting,
     };
 }

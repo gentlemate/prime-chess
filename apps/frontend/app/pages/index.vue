@@ -10,7 +10,7 @@ import { gsap } from "gsap";
 definePageMeta({ title: "Home" });
 
 const store = useChessStore();
-const { isLoading, hasError, createLocalGame, createOnlineGame } = useCreateGame();
+const { createLocalGame } = useCreateGame();
 const { rows, columns, squares, activeMove, checkedSquare, halfmoveIndex, isFinished, playerInFrontDirection } =
     useReplay(operaGame, 17);
 
@@ -22,7 +22,7 @@ const quickStarts = [
         title: "Play a friend",
         description: "Create an online game, then share the link.",
         icon: markRaw(FaceSmile),
-        start: () => createOnlineGame(ChessVariant.Standard),
+        start: () => navigateTo({ path: "/play", query: { opponent: "friend" } }),
     },
     {
         title: "Local game",
@@ -154,8 +154,6 @@ useAnimations(pageEl, () => {
             </template>
         </Card>
 
-        <Message v-if="hasError" severity="error">The online game could not be created. Try again in a moment.</Message>
-
         <section class="grid gap-5 md:grid-cols-3">
             <Card
                 v-for="quickStart in quickStarts"
@@ -179,7 +177,6 @@ useAnimations(pageEl, () => {
                         fluid
                         class="mt-2"
                         :aria-label="`Play: ${quickStart.title}`"
-                        :disabled="isLoading"
                         @click="quickStart.start"
                     >
                         Play
