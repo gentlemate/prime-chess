@@ -1,6 +1,8 @@
 <script setup lang="ts">
 defineProps<{
     color: string;
+    time: number;
+    isActive: boolean;
     isYou: boolean;
 }>();
 </script>
@@ -12,5 +14,15 @@ defineProps<{
         </span>
         <span class="font-semibold text-white">{{ color === "w" ? "White" : "Black" }}</span>
         <Tag v-if="isYou" severity="info">You</Tag>
+        <Tag
+            severity="success"
+            role="timer"
+            :class="[
+                'ml-auto min-w-25 rounded-[10px]! px-3.5! pt-2! pb-2.25! text-3xl! leading-none! tracking-tight',
+                { 'opacity-50': !isActive },
+            ]"
+        >
+            {{ formatDuration(time) }}
+        </Tag>
     </div>
 </template>

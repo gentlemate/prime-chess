@@ -9,6 +9,7 @@ const props = defineProps<{
 }>();
 
 const store = useChessStore();
+const { elapsedTimes } = useElapsedTimes(props.game);
 
 const isFirstMove = computed<boolean>(() => props.game.activeHalfmoveIndex === 0);
 const isLastMove = computed<boolean>(() => props.game.activeHalfmoveIndex === props.game.algebraicMoves.length);
@@ -21,6 +22,8 @@ const sides = computed(() => {
 
     return [1 - front, front].map((index) => ({
         color: colors[index]!,
+        time: elapsedTimes.value[index] ?? 0,
+        isActive: !result.value && index === props.game.activePlayerIndex,
         isYou: index === props.playerIndex,
     }));
 });
