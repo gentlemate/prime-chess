@@ -4,6 +4,7 @@ import { PlayerColor } from "../types/PlayerColor";
 import { LegalMoves } from "../types/LegalMoves";
 import { HistoryEntry } from "../types/HistoryEntry";
 import { GameStatus } from "../types/GameStatus";
+import { PromotionPiece } from "../types/PromotionPiece";
 import { Fen } from "../fen/Fen";
 import { Piece } from "../pieces/Piece";
 import { Player } from "../players/Player";
@@ -255,7 +256,7 @@ export class Chess {
         san += move.toSquare.name;
 
         if (move instanceof Promotion) {
-            san += "=" + PieceName.Queen.toUpperCase();
+            san += "=" + move.promotionPiece.toUpperCase();
         }
 
         return san;
@@ -289,10 +290,17 @@ export class Chess {
         return file + rank;
     }
 
-    tryMove(fromSquareName: string, toSquareName: string): MoveDTO | null {
+    tryMove(fromSquareName: string, toSquareName: string, promotionPiece: PromotionPiece = "q"): MoveDTO | null {
         const move: Move | null = this.getLegalMove(fromSquareName, toSquareName);
         if (!move) {
             return null;
+        }
+
+        if (move instanceof Promotion) {
+            if (!Promotion.Pieces.includes(promotionPiece)) {
+                return null;
+            }
+            move.promotionPiece = promotionPiece;
         }
 
         this.playMove(move);

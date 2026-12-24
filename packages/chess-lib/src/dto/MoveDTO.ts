@@ -1,4 +1,5 @@
 import { Position } from "../coordinates/Position";
+import { PromotionPiece } from "../types/PromotionPiece";
 import { PieceDTO } from "./PieceDTO";
 
 export type MoveDTO = {
@@ -12,4 +13,5 @@ export type MoveDTO = {
     capturedPiece?: PieceDTO | null;
     nestedMove?: MoveDTO | null;
     isPromoting?: boolean;
+    promotion?: PromotionPiece;
 };

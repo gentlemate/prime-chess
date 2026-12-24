@@ -48,10 +48,11 @@ game.tryMove("e2", "e4");
 
 `tryMove` attempts to play a move.
 
-| Parameter | Type     | Description                       |
-| --------- | -------- | --------------------------------- |
-| `from`    | `string` | **Required**. The starting square |
-| `to`      | `string` | **Required**. The target square   |
+| Parameter   | Type                         | Description                                              |
+| ----------- | ---------------------------- | -------------------------------------------------------- |
+| `from`      | `string`                     | **Required**. The starting square                        |
+| `to`        | `string`                     | **Required**. The target square                          |
+| `promotion` | `"q"`, `"r"`, `"b"` or `"n"` | The piece chosen when a pawn promotes. Defaults to `"q"` |
 
 It returns :
 
@@ -119,7 +120,7 @@ interface Chess {
     getHistory(): HistoryEntry[];
     getActivePlayerIndex(): number;
     isLegalMove(from: string, to: string): boolean;
-    tryMove(from: string, to: string): Move | null;
+    tryMove(from: string, to: string, promotion?: PromotionPiece): Move | null;
     cancelLastMove(): Move | null;
     toFen(): string;
 }
@@ -295,7 +296,14 @@ type Move = {
     capturedPiece?: Piece | null;
     nestedMove?: Move | null;
     isPromoting?: boolean;
+    promotion?: PromotionPiece;
 };
+```
+
+### PromotionPiece
+
+```ts
+type PromotionPiece = "q" | "r" | "b" | "n";
 ```
 
 ### LegalMoves

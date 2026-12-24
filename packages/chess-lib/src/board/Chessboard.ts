@@ -246,7 +246,11 @@ export class Chessboard {
 
             if (piece && fromSquare && toSquare) {
                 captureSquare?.piece && (captureSquare.piece = null);
-                toSquare.piece = move.isPromoting ? new Queen(piece.color) : piece;
+                if (move.isPromoting) {
+                    toSquare.setPiece((move.promotion ?? PieceName.Queen) as PieceName, piece.color);
+                } else {
+                    toSquare.piece = piece;
+                }
                 if (fromSquare.name !== toSquare.name && fromSquare.name !== moves[i - 1]?.toSquare) {
                     fromSquare.piece = null;
                 }

@@ -8,6 +8,7 @@ export type * from "./coordinates/Direction";
 export { Directions } from "./coordinates/Directions";
 export type * from "./types/HistoryEntry";
 export type * from "./types/GameStatus";
+export type * from "./types/PromotionPiece";
 export type { PlayerDTO as Player } from "./dto/PlayerDTO";
 export type { PieceDTO as Piece } from "./dto/PieceDTO";
 export type { MoveDTO as Move } from "./dto/MoveDTO";

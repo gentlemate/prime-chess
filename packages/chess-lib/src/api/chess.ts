@@ -5,6 +5,7 @@ import { MoveDTO } from "../dto/MoveDTO";
 import { LegalMovesDTO } from "../dto/LegalMovesDTO";
 import { HistoryEntry } from "../types/HistoryEntry";
 import { GameStatus } from "../types/GameStatus";
+import { PromotionPiece } from "../types/PromotionPiece";
 import { chessboard, IChessboard } from "./chessboard";
 
 export interface IChess {
@@ -15,7 +16,7 @@ export interface IChess {
     getActivePlayerIndex(): number;
     getStatus(): GameStatus;
     isLegalMove(from: string, to: string): boolean;
-    tryMove(from: string, to: string): MoveDTO | null;
+    tryMove(from: string, to: string, promotion?: PromotionPiece): MoveDTO | null;
     cancelLastMove(): MoveDTO | null;
     toFen(): string;
 }
@@ -29,7 +30,8 @@ function createPublicApi(chess: Chess): IChess {
         getActivePlayerIndex: () => chess.activePlayerIndex,
         getStatus: (): GameStatus => chess.getStatus(),
         isLegalMove: (from: string, to: string): boolean => chess.isLegalMove(from, to),
-        tryMove: (from: string, to: string): MoveDTO | null => chess.tryMove(from, to),
+        tryMove: (from: string, to: string, promotion?: PromotionPiece): MoveDTO | null =>
+            chess.tryMove(from, to, promotion),
         cancelLastMove: (): MoveDTO | null => chess.cancelLastMove(),
         toFen: (): string => chess.toFen(),
     };
