@@ -90,6 +90,10 @@ onBeforeUnmount(() => {
                         <Stopwatch />
                         Unlimited
                     </Tag>
+                    <Tag v-if="game.isWaiting" severity="warn">
+                        <span class="size-2 shrink-0 rounded-full bg-current motion-safe:animate-pulse"></span>
+                        Waiting for your opponent
+                    </Tag>
                     <Tag v-if="game.checkedSquare && isLastMove && !result" severity="danger">Check</Tag>
                     <Tag v-if="pastMoveLabel" severity="warn">{{ pastMoveLabel }}</Tag>
                 </template>

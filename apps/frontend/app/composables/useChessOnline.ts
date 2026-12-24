@@ -1,9 +1,15 @@
 import type { Move } from "@primechess/chess-lib";
-import type { Move as PlayedMove, PromotionPiece } from "@primechess/types";
+import type { GameSession, Move as PlayedMove, PromotionPiece } from "@primechess/types";
 import { ApiService } from "~/services/ApiService";
+
+type SessionEvent = {
+    event: "player-joined";
+    session: GameSession;
+};
 
 type MoveEvent = {
     event: "move";
+    session: GameSession;
     move: PlayedMove;
     ply: number;
 };
@@ -12,22 +18,26 @@ export function useChessOnline(gameId: string) {
     const store = useChessStore();
     const core = useChessCore();
 
-    let unsubscribe: (() => void) | null = null;
+    let unsubscribe: (() => Promise<void>) | null = null;
     const playerIndex = ref<number | undefined>(undefined);
-    const canMove = computed<boolean>(() => core.canMove.value && playerIndex.value === core.activePlayerIndex.value);
+    const session = ref<GameSession | null>(null);
+
+    const isWaiting = computed<boolean>(() => session.value?.hasStarted === false);
+    const canMove = computed<boolean>(
+        () => core.canMove.value && !isWaiting.value && playerIndex.value === core.activePlayerIndex.value,
+    );
 
     let isLoaded = false;
-    let pendingEvents: MoveEvent[] = [];
+    let pendingEvents: (SessionEvent | MoveEvent)[] = [];
 
     onMounted(async () => {
         try {
-            unsubscribe = await ApiService.subscribe(gameId, (data: any) => {
-                if (data?.event !== "move") return;
+            unsubscribe = await ApiService.subscribe(gameId, (data: SessionEvent | MoveEvent) => {
                 if (!isLoaded) {
                     pendingEvents.push(data);
                     return;
                 }
-                applyMoveEvent(data);
+                applyEvent(data);
             });
 
             await sync();
@@ -47,15 +57,25 @@ export function useChessOnline(gameId: string) {
         const data = await ApiService.joinGame(gameId);
         playerIndex.value = data.playerIndex;
         core.loadState(data.state);
+        applySession(data.session);
         store.storeGame("online", { id: data.gameId, state: data.state });
         isLoaded = true;
 
         const queued = pendingEvents;
         pendingEvents = [];
-        queued.forEach(applyMoveEvent);
+        queued.forEach(applyEvent);
     }
 
-    function applyMoveEvent(data: MoveEvent): void {
+    function applySession(data: GameSession): void {
+        session.value = data;
+    }
+
+    function applyEvent(data: SessionEvent | MoveEvent): void {
+        if (data.event !== "move") {
+            applySession(data.session);
+            return;
+        }
+
         const playedHalfmoves: number = core.algebraicMoves.value.length;
 
         if (data.ply <= playedHalfmoves) return;
@@ -67,6 +87,7 @@ export function useChessOnline(gameId: string) {
 
         const move: Move | null = core.tryMove(data.move.from, data.move.to, data.move.promotion);
         if (move) store.storeMove(move);
+        applySession(data.session);
     }
 
     async function tryMove(from: string, to: string, promotion?: PromotionPiece): Promise<void> {
@@ -80,6 +101,7 @@ export function useChessOnline(gameId: string) {
     return {
         ...core,
         playerIndex,
+        isWaiting,
         canMove,
         tryMove,
     };
