@@ -5,14 +5,20 @@ import Cog from "@primeicons/vue/cog";
 import Home from "@primeicons/vue/home";
 import PlayCircle from "@primeicons/vue/play-circle";
 import SidebarIcon from "@primeicons/vue/sidebar";
+import SignIn from "@primeicons/vue/sign-in";
+import SignOut from "@primeicons/vue/sign-out";
+import User from "@primeicons/vue/user";
 
 const route = useRoute();
 const store = useChessStore();
 const { isSettingsOpen } = useSettings();
+const { account, logout } = useAuth();
 
 const isOpen = ref<boolean>(true);
 const isCompact = ref<boolean>(false);
 const isReady = ref<boolean>(false);
+const accountMenu = ref<{ toggle: (event: Event) => void } | null>(null);
+const accountActions = [{ label: "Log out", icon: markRaw(SignOut), command: logout }];
 let compactQuery: MediaQueryList | null = null;
 
 const title = computed<string>(() => (route.meta.title as string | undefined) ?? "prime-chess");
@@ -133,6 +139,33 @@ watch(
                                     <span>Settings</span>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton
+                                    v-if="account"
+                                    class="min-h-10 px-2.75! [&_svg]:size-4.5! [&_svg]:shrink-0"
+                                    aria-haspopup="true"
+                                    v-tooltip.right="isOpen ? undefined : account.username"
+                                    @click="accountMenu?.toggle($event)"
+                                >
+                                    <User />
+                                    <span class="truncate">{{ account.username }}</span>
+                                </SidebarMenuButton>
+                                <SidebarMenuButton
+                                    v-else
+                                    :as="NuxtLink"
+                                    to="/login"
+                                    :isActive="route.path === '/login'"
+                                    class="min-h-10 px-2.75! [&_svg]:size-4.5! [&_svg]:shrink-0"
+                                    :class="{
+                                        'bg-primary-500/15! text-primary-300! [&_svg]:text-primary-300! font-semibold':
+                                            route.path === '/login',
+                                    }"
+                                    v-tooltip.right="isOpen ? undefined : 'Log in'"
+                                >
+                                    <SignIn />
+                                    <span>Log in</span>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
                         </SidebarMenu>
                     </SidebarFooter>
                 </SidebarPanel>
@@ -182,5 +215,6 @@ watch(
         </SidebarMain>
 
         <Settings />
+        <Menu ref="accountMenu" :model="accountActions" popup />
     </SidebarLayout>
 </template>

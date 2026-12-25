@@ -1,5 +1,13 @@
 import { Transmit } from "@adonisjs/transmit-client";
-import { ChessVariant, type GameEvent, type Move, type OnlineGame, type TimeControl } from "@primechess/types";
+import {
+    ChessVariant,
+    type Account,
+    type GameEvent,
+    type Move,
+    type OnlineGame,
+    type TimeControl,
+} from "@primechess/types";
+import type { AccountDetails, Credentials } from "~/types/Credentials";
 
 interface FieldError {
     field?: string;
@@ -32,6 +40,18 @@ export class ApiService {
         if (!response.ok) throw new ApiError(response.status, data?.errors ?? [{ message: data?.message }]);
 
         return data;
+    }
+
+    static async register(details: AccountDetails): Promise<Account> {
+        return (await this.request<{ account: Account }>("POST", "/auth/register", details)).account;
+    }
+
+    static async login(credentials: Credentials): Promise<Account> {
+        return (await this.request<{ account: Account }>("POST", "/auth/login", credentials)).account;
+    }
+
+    static async logout(): Promise<void> {
+        await this.request("POST", "/auth/logout");
     }
 
     static createGame(
