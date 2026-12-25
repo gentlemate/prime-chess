@@ -1,42 +1,43 @@
 import games from "#services/games";
-import { Exception } from "@adonisjs/core/exceptions";
+import identityConfig from "#config/identity";
 import type { HttpContext } from "@adonisjs/core/http";
 import { createGameValidator, moveValidator } from "#validators/game";
 
 export default class GamesController {
     async create(ctx: HttpContext) {
-        const uid = this.getUid(ctx);
         const { variant, timeControl } = await ctx.request.validateUsing(createGameValidator);
 
-        return games.create(uid, variant, timeControl);
+        return games.create(this.identify(ctx), variant, timeControl);
     }
 
     async join(ctx: HttpContext) {
-        return games.join(ctx.params.id, this.getUid(ctx));
+        return games.join(ctx.params.id, this.identify(ctx));
     }
 
-    async move(ctx: HttpContext) {
-        const uid = this.getUid(ctx);
-
-        return games.move(ctx.params.id, uid, await ctx.request.validateUsing(moveValidator));
+    async move({ params, identity, request }: HttpContext) {
+        return games.move(params.id, identity, await request.validateUsing(moveValidator));
     }
 
-    async resign(ctx: HttpContext) {
-        return games.resign(ctx.params.id, this.getUid(ctx));
+    async resign({ params, identity }: HttpContext) {
+        return games.resign(params.id, identity);
     }
 
-    async offerDraw(ctx: HttpContext) {
-        return games.offerDraw(ctx.params.id, this.getUid(ctx));
+    async offerDraw({ params, identity }: HttpContext) {
+        return games.offerDraw(params.id, identity);
     }
 
-    async declineDraw(ctx: HttpContext) {
-        return games.declineDraw(ctx.params.id, this.getUid(ctx));
+    async declineDraw({ params, identity }: HttpContext) {
+        return games.declineDraw(params.id, identity);
     }
 
-    private getUid({ request }: HttpContext): string {
-        const uid = request.header("x-uid");
-        if (!uid) throw new Exception("Missing UID", { status: 401 });
+    private identify({ identity, response }: HttpContext) {
+        if (identity.guestId === null) {
+            identity.guestId = crypto.randomUUID();
+            response.encryptedCookie(identityConfig.guestCookie, identity.guestId, {
+                maxAge: identityConfig.guestDuration,
+            });
+        }
 
-        return uid;
+        return identity;
     }
 }

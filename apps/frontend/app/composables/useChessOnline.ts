@@ -1,19 +1,7 @@
 import type { Move } from "@primechess/chess-lib";
-import type { GameSession, Move as PlayedMove, PromotionPiece } from "@primechess/types";
+import type { GameEvent, GameSession, PromotionPiece } from "@primechess/types";
 import { ApiService } from "~/services/ApiService";
 import type { ReceivedClock } from "~/types/ChessGame";
-
-type SessionEvent = {
-    event: "player-joined" | "update";
-    session: GameSession;
-};
-
-type MoveEvent = {
-    event: "move";
-    session: GameSession;
-    move: PlayedMove;
-    ply: number;
-};
 
 export function useChessOnline(gameId: string) {
     const store = useChessStore();
@@ -39,17 +27,12 @@ export function useChessOnline(gameId: string) {
     );
 
     let isLoaded = false;
-    let pendingEvents: (SessionEvent | MoveEvent)[] = [];
+    let pendingEvents: GameEvent[] = [];
 
     onMounted(async () => {
         try {
-            unsubscribe = await ApiService.subscribe(gameId, (data: SessionEvent | MoveEvent) => {
-                if (!isLoaded) {
-                    pendingEvents.push(data);
-                    return;
-                }
-                applyEvent(data);
-            });
+            await ApiService.joinGame(gameId);
+            unsubscribe = await ApiService.subscribe(gameId, receiveEvent);
 
             await sync();
             core.playerInFrontIndex.value = playerIndex.value ?? 0;
@@ -64,6 +47,11 @@ export function useChessOnline(gameId: string) {
         document.removeEventListener("visibilitychange", resync);
         unsubscribe?.();
     });
+
+    function receiveEvent(data: GameEvent): void {
+        if (isLoaded) applyEvent(data);
+        else pendingEvents.push(data);
+    }
 
     async function sync(): Promise<void> {
         isLoaded = false;
@@ -103,7 +91,7 @@ export function useChessOnline(gameId: string) {
         if (data.outcome) store.storeOutcome(data.outcome);
     }
 
-    function applyEvent(data: SessionEvent | MoveEvent): void {
+    function applyEvent(data: GameEvent): void {
         if (data.event !== "move") {
             applySession(data.session);
             return;

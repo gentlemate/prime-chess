@@ -21,8 +21,8 @@ export function useCreateGame() {
 
         try {
             const { gameId } = await ApiService.createGame(variant, timeControl);
-            const stopListening = await ApiService.subscribe(gameId, (data: any) => {
-                if (data?.event === "player-joined") openInvitedGame(gameId);
+            const stopListening = await ApiService.subscribe(gameId, (data) => {
+                if (data.event === "player-joined") openInvitedGame(gameId);
             });
 
             if (isUnmounted) {

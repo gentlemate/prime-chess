@@ -1,7 +1,7 @@
 import { GameClock } from "#services/game_clock";
 import { Exception } from "@adonisjs/core/exceptions";
 import type { GameTransport } from "#services/game_transport";
-import type { Game } from "../types/game.js";
+import type { Game, Identity } from "../types/game.js";
 import { chess, type HistoryEntry } from "@primechess/chess-lib";
 import {
     ChessVariant,
@@ -22,13 +22,13 @@ export class GameService {
         this.transport = transport;
     }
 
-    create(uid: string, variant: ChessVariant, timeControl: TimeControl | null): OnlineGame {
+    create(identity: Identity, variant: ChessVariant, timeControl: TimeControl | null): OnlineGame {
         const game: Game = {
             id: crypto.randomUUID(),
             variant,
             timeControl,
             chess: variant === ChessVariant.FischerRandom ? chess.fischerRandom() : chess.new(),
-            uids: [uid],
+            players: [identity],
             clock: timeControl ? new GameClock(timeControl, () => this.checkClock(game)) : null,
             drawOfferIndex: null,
             outcome: null,
@@ -39,21 +39,21 @@ export class GameService {
         return this.serialize(game, 0);
     }
 
-    join(gameId: string, uid: string): OnlineGame {
+    join(gameId: string, identity: Identity): OnlineGame {
         const game = this.find(gameId);
-        const playerIndex = game.uids.indexOf(uid);
+        const playerIndex = this.getPlayerIndex(game, identity);
 
         if (playerIndex !== -1) return this.serialize(game, playerIndex);
-        if (game.uids.length >= 2) throw new Exception("Game is full", { status: 403 });
+        if (game.players.length >= 2) throw new Exception("Game is full", { status: 403 });
 
-        game.uids.push(uid);
+        game.players.push(identity);
         this.transport.broadcast(game.id, { event: "player-joined", session: this.getSession(game) });
 
         return this.serialize(game, 1);
     }
 
-    move(gameId: string, uid: string, { from, to, promotion }: Move): PlayedMove {
-        const { game, playerIndex } = this.findPlayedGame(gameId, uid);
+    move(gameId: string, identity: Identity, { from, to, promotion }: Move): PlayedMove {
+        const { game, playerIndex } = this.findPlayedGame(gameId, identity);
 
         if (game.chess.getActivePlayerIndex() !== playerIndex) {
             throw new Exception("Not your turn", { status: 403 });
@@ -76,15 +76,15 @@ export class GameService {
         return playedMove;
     }
 
-    resign(gameId: string, uid: string): GameSession {
-        const { game, playerIndex } = this.findPlayedGame(gameId, uid);
+    resign(gameId: string, identity: Identity): GameSession {
+        const { game, playerIndex } = this.findPlayedGame(gameId, identity);
         this.finish(game, { state: "resignation", winner: this.getColor(1 - playerIndex) });
 
         return this.getSession(game);
     }
 
-    offerDraw(gameId: string, uid: string): GameSession {
-        const { game, playerIndex } = this.findPlayedGame(gameId, uid);
+    offerDraw(gameId: string, identity: Identity): GameSession {
+        const { game, playerIndex } = this.findPlayedGame(gameId, identity);
 
         if (game.drawOfferIndex === null) {
             this.setDrawOffer(game, playerIndex);
@@ -95,11 +95,17 @@ export class GameService {
         return this.getSession(game);
     }
 
-    declineDraw(gameId: string, uid: string): GameSession {
-        const { game, playerIndex } = this.findPlayedGame(gameId, uid);
+    declineDraw(gameId: string, identity: Identity): GameSession {
+        const { game, playerIndex } = this.findPlayedGame(gameId, identity);
         if (game.drawOfferIndex === 1 - playerIndex) this.setDrawOffer(game, null);
 
         return this.getSession(game);
+    }
+
+    isPlayer(gameId: string, identity: Identity): boolean {
+        const game = this.games.get(gameId);
+
+        return game !== undefined && this.getPlayerIndex(game, identity) !== -1;
     }
 
     private find(gameId: string): Game {
@@ -109,12 +115,12 @@ export class GameService {
         return game;
     }
 
-    private findPlayedGame(gameId: string, uid: string): { game: Game; playerIndex: number } {
+    private findPlayedGame(gameId: string, identity: Identity): { game: Game; playerIndex: number } {
         const game = this.find(gameId);
-        const playerIndex = game.uids.indexOf(uid);
+        const playerIndex = this.getPlayerIndex(game, identity);
 
         if (playerIndex === -1) throw new Exception("Not a player of this game", { status: 403 });
-        if (game.uids.length < 2) throw new Exception("Game has not started", { status: 409 });
+        if (game.players.length < 2) throw new Exception("Game has not started", { status: 409 });
 
         this.checkClock(game);
         if (this.isOver(game)) throw new Exception("Game is over", { status: 409 });
@@ -153,6 +159,10 @@ export class GameService {
         return playerIndex === 0 ? "w" : "b";
     }
 
+    private getPlayerIndex(game: Game, { guestId }: Identity): number {
+        return game.players.findIndex((player) => player.guestId !== null && player.guestId === guestId);
+    }
+
     private serialize(game: Game, playerIndex: number): OnlineGame {
         return { gameId: game.id, playerIndex, state: this.getState(game), session: this.getSession(game) };
     }
@@ -175,7 +185,7 @@ export class GameService {
 
     private getSession(game: Game): GameSession {
         return {
-            hasStarted: game.uids.length === 2,
+            hasStarted: game.players.length === 2,
             drawOfferIndex: game.drawOfferIndex,
             outcome: game.outcome,
             clock: game.clock?.getState() ?? null,

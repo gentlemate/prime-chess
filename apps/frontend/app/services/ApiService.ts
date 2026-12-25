@@ -1,109 +1,68 @@
 import { Transmit } from "@adonisjs/transmit-client";
-import { ChessVariant, type GameSession, type GameState, type Move, type TimeControl } from "@primechess/types";
+import { ChessVariant, type GameEvent, type Move, type OnlineGame, type TimeControl } from "@primechess/types";
 
-interface OnlineGame {
-    gameId: string;
-    playerIndex: number;
-    state: GameState;
-    session: GameSession;
+interface FieldError {
+    field?: string;
+    message: string;
+}
+
+export class ApiError extends Error {
+    constructor(
+        readonly status: number,
+        readonly errors: FieldError[],
+    ) {
+        super(errors[0]?.message ?? "Request failed");
+    }
 }
 
 export class ApiService {
-    private static uid: string | null = null;
     private static transmit: Transmit | null = null;
 
-    private static getOrCreateUID(): string {
-        if (this.uid) return this.uid;
+    private static async request<T>(method: "GET" | "POST", path: string, body: object = {}): Promise<T> {
+        const { $apiBaseUrl } = useNuxtApp();
+        const response = await fetch(`${$apiBaseUrl}${path}`, {
+            method,
+            credentials: "include",
+            headers: method === "POST" ? { "Content-Type": "application/json" } : {},
+            body: method === "POST" ? JSON.stringify(body) : undefined,
+        });
 
-        let uid: string | null = localStorage.getItem("transmit_uid");
-        if (uid) {
-            this.uid = uid;
-            return uid;
-        }
+        const data = await response.json().catch(() => null);
+        if (!response.ok) throw new ApiError(response.status, data?.errors ?? [{ message: data?.message }]);
 
-        this.uid = crypto.randomUUID();
-        localStorage.setItem("transmit_uid", this.uid);
-        return this.uid;
+        return data;
     }
 
-    private static getHeaders(): HeadersInit {
-        return {
-            "Content-Type": "application/json",
-            "x-uid": this.getOrCreateUID(),
-        };
-    }
-
-    static async createGame(
+    static createGame(
         variant: ChessVariant = ChessVariant.Standard,
         timeControl: TimeControl | null = null,
     ): Promise<OnlineGame> {
+        return this.request("POST", "/games/create", { variant, timeControl });
+    }
+
+    static joinGame(gameId: string): Promise<OnlineGame> {
+        return this.request("POST", `/games/${gameId}/join`);
+    }
+
+    static async move(gameId: string, move: Move): Promise<void> {
+        await this.request("POST", `/games/${gameId}/move`, move);
+    }
+
+    static async resign(gameId: string): Promise<void> {
+        await this.request("POST", `/games/${gameId}/resign`);
+    }
+
+    static async offerDraw(gameId: string): Promise<void> {
+        await this.request("POST", `/games/${gameId}/draw`);
+    }
+
+    static async declineDraw(gameId: string): Promise<void> {
+        await this.request("POST", `/games/${gameId}/draw/decline`);
+    }
+
+    static async subscribe(gameId: string, onMessage: (data: GameEvent) => void): Promise<() => Promise<void>> {
         const { $apiBaseUrl } = useNuxtApp();
-        const response = await fetch(`${$apiBaseUrl}/games/create`, {
-            method: "POST",
-            headers: this.getHeaders(),
-            body: JSON.stringify({ variant, timeControl }),
-        });
-
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.error);
-        }
-
-        return await response.json();
-    }
-
-    static async joinGame(gameId: string): Promise<OnlineGame> {
-        const { $apiBaseUrl } = useNuxtApp();
-        const response = await fetch(`${$apiBaseUrl}/games/${gameId}/join`, {
-            method: "POST",
-            headers: this.getHeaders(),
-        });
-
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.error);
-        }
-
-        return await response.json();
-    }
-
-    static move(gameId: string, move: Move): Promise<void> {
-        return this.act(gameId, "move", move);
-    }
-
-    static resign(gameId: string): Promise<void> {
-        return this.act(gameId, "resign");
-    }
-
-    static offerDraw(gameId: string): Promise<void> {
-        return this.act(gameId, "draw");
-    }
-
-    static declineDraw(gameId: string): Promise<void> {
-        return this.act(gameId, "draw/decline");
-    }
-
-    private static async act(gameId: string, action: string, body: object = {}): Promise<void> {
-        const { $apiBaseUrl } = useNuxtApp();
-        const response = await fetch(`${$apiBaseUrl}/games/${gameId}/${action}`, {
-            method: "POST",
-            headers: this.getHeaders(),
-            body: JSON.stringify(body),
-        });
-
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.error);
-        }
-    }
-
-    static async subscribe(gameId: string, onMessage: (data: any) => void): Promise<() => Promise<void>> {
-        if (!this.transmit) {
-            const { $apiBaseUrl } = useNuxtApp();
-            this.transmit = new Transmit({
-                baseUrl: $apiBaseUrl,
-            });
-        }
+        this.transmit ??= new Transmit({ baseUrl: $apiBaseUrl });
 
         const subscription = this.transmit.subscription(`games/${gameId}`);
         const stopListening = subscription.onMessage(onMessage);

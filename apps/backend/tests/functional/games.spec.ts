@@ -1,55 +1,92 @@
 import { test } from "@japa/runner";
-import type { ApiClient } from "@japa/api-client";
-
-const post = (client: ApiClient, path: string, uid: string, body: object = {}) =>
-    client.post(`/games/${path}`).header("x-uid", uid).json(body);
-
-const createGame = async (client: ApiClient, timeControl: object | null = null): Promise<string> => {
-    const response = await post(client, "create", "white", { variant: 0, timeControl });
-    return response.body().gameId;
-};
-
-const startGame = async (client: ApiClient, timeControl: object | null = null): Promise<string> => {
-    const gameId = await createGame(client, timeControl);
-    await post(client, `${gameId}/join`, "black");
-    return gameId;
-};
+import identityConfig from "#config/identity";
+import { black, createGame, play, post, startGame, stranger, white } from "../helpers.js";
 
 test.group("Games", () => {
+    test("give an identity to a new guest", async ({ client, assert }) => {
+        const response = await client.post("/games/create").json({ variant: 0, timeControl: null });
+
+        response.assertStatus(200);
+        assert.isString(response.cookie(identityConfig.guestCookie)?.value);
+    });
+
     test("start the game when the second player joins", async ({ client, assert }) => {
         const gameId = await createGame(client);
-        const alone = await post(client, `${gameId}/join`, "white");
-        const joined = await post(client, `${gameId}/join`, "black");
+        const alone = await post(client, `/games/${gameId}/join`, white);
+        const joined = await post(client, `/games/${gameId}/join`, black);
 
         assert.isFalse(alone.body().session.hasStarted);
         assert.isTrue(joined.body().session.hasStarted);
         assert.equal(joined.body().playerIndex, 1);
     });
 
+    test("let a player come back but refuse a third player", async ({ client, assert }) => {
+        const gameId = await startGame(client);
+        await play(client, gameId, ["e2e4", "e7e5"]);
+        const back = await post(client, `/games/${gameId}/join`, black);
+        const refused = await post(client, `/games/${gameId}/join`, stranger);
+
+        assert.equal(back.body().playerIndex, 1);
+        assert.lengthOf(back.body().state.moves, 2);
+        refused.assertStatus(403);
+    });
+
+    test("answer that an unknown game does not exist", async ({ client }) => {
+        for (const gameId of ["unknown", "44444444-4444-4444-8444-444444444444"]) {
+            const response = await post(client, `/games/${gameId}/join`, white);
+            response.assertStatus(404);
+        }
+    });
+
+    test("refuse a move before the opponent joins", async ({ client }) => {
+        const gameId = await createGame(client);
+        const response = await post(client, `/games/${gameId}/move`, white, { from: "e2", to: "e4" });
+
+        response.assertStatus(409);
+    });
+
+    test("refuse a move when it is not the player's turn", async ({ client }) => {
+        const gameId = await startGame(client);
+        const response = await post(client, `/games/${gameId}/move`, black, { from: "e7", to: "e5" });
+
+        response.assertStatus(403);
+    });
+
+    test("refuse an illegal or invalid move", async ({ client, assert }) => {
+        const gameId = await startGame(client);
+        for (const move of [{ from: "e2", to: "e5" }, { from: "e2" }, { from: "e2", to: { x: 1 } }, {}]) {
+            const response = await post(client, `/games/${gameId}/move`, white, move);
+            response.assertStatus(422);
+        }
+        const response = await post(client, `/games/${gameId}/join`, white);
+
+        assert.lengthOf(response.body().state.moves, 0);
+    });
+
     test("refuse an invalid time control", async ({ client }) => {
         for (const timeControl of [{ initial: 10, increment: 0 }, { initial: 60, increment: 90 }, "5+0"]) {
-            const response = await post(client, "create", "white", { variant: 0, timeControl });
+            const response = await post(client, "/games/create", white, { variant: 0, timeControl });
             response.assertStatus(422);
         }
     });
 
     test("start the clock of the blacks after the first move", async ({ client, assert }) => {
         const gameId = await startGame(client, { initial: 180, increment: 2 });
-        const before = await post(client, `${gameId}/join`, "white");
-        await post(client, `${gameId}/move`, "white", { from: "e2", to: "e4" });
-        const after = await post(client, `${gameId}/join`, "white");
+        const before = await post(client, `/games/${gameId}/join`, white);
+        await play(client, gameId, ["e2e4"]);
+        const after = await post(client, `/games/${gameId}/join`, white);
 
         assert.isNull(before.body().session.clock.runningIndex);
         assert.equal(after.body().session.clock.runningIndex, 1);
         assert.equal(after.body().session.clock.times[0], 180000);
 
-        await post(client, `${gameId}/resign`, "white");
+        await post(client, `/games/${gameId}/resign`, white);
     });
 
     test("end the game when a player resigns", async ({ client, assert }) => {
         const gameId = await startGame(client);
-        const response = await post(client, `${gameId}/resign`, "white");
-        const move = await post(client, `${gameId}/move`, "white", { from: "e2", to: "e4" });
+        const response = await post(client, `/games/${gameId}/resign`, white);
+        const move = await post(client, `/games/${gameId}/move`, white, { from: "e2", to: "e4" });
 
         assert.deepEqual(response.body().outcome, { state: "resignation", winner: "b" });
         move.assertStatus(409);
@@ -57,9 +94,9 @@ test.group("Games", () => {
 
     test("end the game when a draw offer is accepted", async ({ client, assert }) => {
         const gameId = await startGame(client);
-        const offer = await post(client, `${gameId}/draw`, "white");
-        const repeated = await post(client, `${gameId}/draw`, "white");
-        const accepted = await post(client, `${gameId}/draw`, "black");
+        const offer = await post(client, `/games/${gameId}/draw`, white);
+        const repeated = await post(client, `/games/${gameId}/draw`, white);
+        const accepted = await post(client, `/games/${gameId}/draw`, black);
 
         assert.equal(offer.body().drawOfferIndex, 0);
         assert.isNull(repeated.body().outcome);
@@ -68,11 +105,11 @@ test.group("Games", () => {
 
     test("cancel a draw offer when the opponent declines or plays", async ({ client, assert }) => {
         const gameId = await startGame(client);
-        await post(client, `${gameId}/draw`, "black");
-        const declined = await post(client, `${gameId}/draw/decline`, "white");
-        await post(client, `${gameId}/draw`, "black");
-        await post(client, `${gameId}/move`, "white", { from: "e2", to: "e4" });
-        const played = await post(client, `${gameId}/join`, "white");
+        await post(client, `/games/${gameId}/draw`, black);
+        const declined = await post(client, `/games/${gameId}/draw/decline`, white);
+        await post(client, `/games/${gameId}/draw`, black);
+        await play(client, gameId, ["e2e4"]);
+        const played = await post(client, `/games/${gameId}/join`, white);
 
         assert.isNull(declined.body().drawOfferIndex);
         assert.isNull(played.body().session.drawOfferIndex);
@@ -80,28 +117,26 @@ test.group("Games", () => {
 
     test("keep a draw offer when its author plays", async ({ client, assert }) => {
         const gameId = await startGame(client);
-        await post(client, `${gameId}/draw`, "white");
-        await post(client, `${gameId}/move`, "white", { from: "e2", to: "e4" });
-        const response = await post(client, `${gameId}/join`, "white");
+        await post(client, `/games/${gameId}/draw`, white);
+        await play(client, gameId, ["e2e4"]);
+        const response = await post(client, `/games/${gameId}/join`, white);
 
         assert.equal(response.body().session.drawOfferIndex, 0);
     });
 
     test("refuse actions from someone who is not a player", async ({ client }) => {
         const gameId = await startGame(client);
-        const response = await post(client, `${gameId}/resign`, "stranger");
+        const response = await post(client, `/games/${gameId}/resign`, stranger);
+        const unsigned = await client.post(`/games/${gameId}/resign`).withPlainCookie(white.cookie, white.value);
 
         response.assertStatus(403);
+        unsigned.assertStatus(403);
     });
 
     test("promote to the chosen piece", async ({ client, assert }) => {
         const gameId = await startGame(client);
-        const moves = ["a2a4", "b7b5", "a4b5", "a7a6", "b5a6", "h7h6", "a6a7", "h6h5"];
-        for (const [index, move] of moves.entries()) {
-            const uid = index % 2 === 0 ? "white" : "black";
-            await post(client, `${gameId}/move`, uid, { from: move.slice(0, 2), to: move.slice(2) });
-        }
-        const response = await post(client, `${gameId}/move`, "white", { from: "a7", to: "b8", promotion: "n" });
+        await play(client, gameId, ["a2a4", "b7b5", "a4b5", "a7a6", "b5a6", "h7h6", "a6a7", "h6h5"]);
+        const response = await post(client, `/games/${gameId}/move`, white, { from: "a7", to: "b8", promotion: "n" });
 
         response.assertStatus(200);
         assert.equal(response.body().move.promotion, "n");
