@@ -3,7 +3,9 @@ import ArrowRight from "@primeicons/vue/arrow-right";
 import Bolt from "@primeicons/vue/bolt";
 import Desktop from "@primeicons/vue/desktop";
 import FaceSmile from "@primeicons/vue/face-smile";
+import Flag from "@primeicons/vue/flag";
 import Sync from "@primeicons/vue/sync";
+import Trash from "@primeicons/vue/trash";
 import { ChessVariant } from "@primechess/types";
 import { gsap } from "gsap";
 
@@ -11,6 +13,7 @@ definePageMeta({ title: "Home" });
 
 const store = useChessStore();
 const { createLocalGame } = useCreateGame();
+const { confirmDiscard, confirmResign, resignGame } = useLeaveGame();
 const replay = reactive(useReplay(operaGame, 17));
 
 const isHydrating: boolean = useNuxtApp().isHydrating ?? false;
@@ -44,6 +47,8 @@ const currentGame = computed(() => {
     const moveCount: number = Math.ceil(game.state.moves.length / 2);
 
     return {
+        id: game.id,
+        isLocal: game.type === "local",
         to: game.type === "local" ? "/local" : `/online/${game.id}`,
         type: game.type === "local" ? "Local game" : "Online game",
         moves: moveCount === 1 ? "1 move played" : `${moveCount} moves played`,
@@ -98,12 +103,29 @@ useAnimations(pageEl, () => {
                     <h2 class="text-surface-100 text-lg font-semibold">Continue your game</h2>
                     <p class="text-surface-400 text-sm">{{ currentGame.type }}, {{ currentGame.moves }}</p>
                 </div>
-                <Button severity="secondary" variant="outlined" @click="navigateTo(currentGame.to)">
-                    Continue
-                    <ArrowRight />
-                </Button>
+                <div class="flex gap-2">
+                    <Button v-if="currentGame.isLocal" severity="danger" variant="outlined" @click="confirmDiscard()">
+                        <Trash />
+                        Discard
+                    </Button>
+                    <Button
+                        v-else
+                        severity="danger"
+                        variant="outlined"
+                        @click="confirmResign(() => resignGame(currentGame!.id))"
+                    >
+                        <Flag />
+                        Resign
+                    </Button>
+                    <Button severity="secondary" variant="outlined" @click="navigateTo(currentGame.to)">
+                        Continue
+                        <ArrowRight />
+                    </Button>
+                </div>
             </template>
         </Card>
+
+        <ConfirmModal />
 
         <section class="grid gap-5 md:grid-cols-3">
             <Card

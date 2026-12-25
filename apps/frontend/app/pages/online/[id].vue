@@ -7,17 +7,7 @@ const route = useRoute();
 const gameId: string = route.params.id as string;
 
 const game = reactive(useChessOnline(gameId));
-const confirm = useConfirm();
-
-const confirmResign = (): void => {
-    confirm.require({
-        header: "Resign the game?",
-        message: "Your opponent will win.",
-        acceptProps: { label: "Resign", severity: "danger" },
-        rejectProps: { label: "Keep playing", severity: "secondary", variant: "outlined" },
-        accept: game.resign,
-    });
-};
+const { confirmResign } = useLeaveGame();
 </script>
 
 <template>
@@ -45,18 +35,12 @@ const confirmResign = (): void => {
                 >
                     {{ game.isDrawOffered ? "Draw offered" : "Offer draw" }}
                 </Button>
-                <Button severity="danger" variant="outlined" @click="confirmResign">
+                <Button severity="danger" variant="outlined" @click="confirmResign(game.resign)">
                     <Flag />
                     Resign
                 </Button>
             </div>
-            <ConfirmDialog
-                class="w-md max-w-[92vw]"
-                :pt="{
-                    title: { class: 'text-2xl! font-bold! tracking-tighter text-white' },
-                    footer: { class: 'grid! grid-cols-2 gap-2! pt-2!' },
-                }"
-            />
+            <ConfirmModal />
         </template>
     </GameView>
 </template>
