@@ -17,6 +17,9 @@ const dbConfig = defineConfig({
                 naturalSort: true,
                 paths: ["database/migrations"],
             },
+            schemaGeneration: {
+                enabled: false,
+            },
         },
     },
 });

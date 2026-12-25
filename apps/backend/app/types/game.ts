@@ -3,7 +3,9 @@ import type { GameClock } from "#services/game_clock";
 import type { ChessVariant, GameOutcome, TimeControl } from "@primechess/types";
 
 export interface Identity {
+    userId: number | null;
     guestId: string | null;
+    username: string | null;
 }
 
 export interface Game {

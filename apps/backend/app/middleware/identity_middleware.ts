@@ -5,7 +5,19 @@ import type { NextFn } from "@adonisjs/core/types/http";
 
 export default class IdentityMiddleware {
     async handle(ctx: HttpContext, next: NextFn) {
-        ctx.identity = { guestId: ctx.request.encryptedCookie(identityConfig.guestCookie) ?? null };
+        const { auth, request, response } = ctx;
+        const token = request.encryptedCookie(identityConfig.sessionCookie);
+
+        if (token) {
+            request.headers().authorization = `Bearer ${token}`;
+            if (!(await auth.check())) response.clearCookie(identityConfig.sessionCookie);
+        }
+
+        ctx.identity = {
+            userId: auth.user?.id ?? null,
+            guestId: request.encryptedCookie(identityConfig.guestCookie) ?? null,
+            username: auth.user?.username ?? null,
+        };
 
         return next();
     }

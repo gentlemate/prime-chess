@@ -28,7 +28,7 @@ export class GameService {
             variant,
             timeControl,
             chess: variant === ChessVariant.FischerRandom ? chess.fischerRandom() : chess.new(),
-            players: [identity],
+            players: [this.toPlayer(identity)],
             clock: timeControl ? new GameClock(timeControl, () => this.checkClock(game)) : null,
             drawOfferIndex: null,
             outcome: null,
@@ -46,7 +46,7 @@ export class GameService {
         if (playerIndex !== -1) return this.serialize(game, playerIndex);
         if (game.players.length >= 2) throw new Exception("Game is full", { status: 403 });
 
-        game.players.push(identity);
+        game.players.push(this.toPlayer(identity));
         this.transport.broadcast(game.id, { event: "player-joined", session: this.getSession(game) });
 
         return this.serialize(game, 1);
@@ -159,8 +159,16 @@ export class GameService {
         return playerIndex === 0 ? "w" : "b";
     }
 
-    private getPlayerIndex(game: Game, { guestId }: Identity): number {
-        return game.players.findIndex((player) => player.guestId !== null && player.guestId === guestId);
+    private toPlayer({ userId, guestId, username }: Identity): Identity {
+        return userId === null ? { userId, guestId, username: null } : { userId, guestId: null, username };
+    }
+
+    private getPlayerIndex(game: Game, { userId, guestId }: Identity): number {
+        return game.players.findIndex(
+            (player) =>
+                (player.userId !== null && player.userId === userId) ||
+                (player.guestId !== null && player.guestId === guestId),
+        );
     }
 
     private serialize(game: Game, playerIndex: number): OnlineGame {

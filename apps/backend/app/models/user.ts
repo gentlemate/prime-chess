@@ -18,10 +18,16 @@ export default class User extends compose(BaseModel, AuthFinder) {
     declare fullName: string | null;
 
     @column()
+    declare username: string;
+
+    @column()
     declare email: string;
 
     @column({ serializeAs: null })
     declare password: string;
+
+    @column()
+    declare startingRating: number;
 
     @column.dateTime({ autoCreate: true })
     declare createdAt: DateTime;

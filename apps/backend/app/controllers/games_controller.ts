@@ -31,7 +31,7 @@ export default class GamesController {
     }
 
     private identify({ identity, response }: HttpContext) {
-        if (identity.guestId === null) {
+        if (identity.userId === null && identity.guestId === null) {
             identity.guestId = crypto.randomUUID();
             response.encryptedCookie(identityConfig.guestCookie, identity.guestId, {
                 maxAge: identityConfig.guestDuration,

@@ -1,3 +1,4 @@
+export * from "./Account.js";
 export * from "./ChessVariant.js";
 export * from "./GameSession.js";
 export * from "./GameState.js";
