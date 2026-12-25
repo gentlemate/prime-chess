@@ -1,3 +1,4 @@
+import User from "#models/user";
 import identityConfig from "#config/identity";
 import type { ApiClient } from "@japa/api-client";
 
@@ -14,6 +15,18 @@ export const stranger = guest("33333333-3333-4333-8333-333333333333");
 
 export const post = (client: ApiClient, path: string, { cookie, value }: Player, body: object = {}) =>
     client.post(path).withEncryptedCookie(cookie, value).json(body);
+
+export const createUser = async (username: string): Promise<{ user: User; player: Player }> => {
+    const user = await User.create({
+        username,
+        email: `${username}@example.com`,
+        password: "password123",
+        startingRating: 1200,
+    });
+    const token = await User.accessTokens.create(user);
+
+    return { user, player: { cookie: identityConfig.sessionCookie, value: token.value!.release() } };
+};
 
 export const createGame = async (
     client: ApiClient,

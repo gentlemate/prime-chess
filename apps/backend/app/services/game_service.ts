@@ -1,6 +1,8 @@
 import { GameClock } from "#services/game_clock";
+import logger from "@adonisjs/core/services/logger";
 import { Exception } from "@adonisjs/core/exceptions";
 import type { GameTransport } from "#services/game_transport";
+import type { GameRepository } from "#services/game_repository";
 import type { Game, Identity } from "../types/game.js";
 import { chess, type HistoryEntry } from "@primechess/chess-lib";
 import {
@@ -16,13 +18,15 @@ import {
 
 export class GameService {
     private games = new Map<string, Game>();
+    private repository: GameRepository;
     private transport: GameTransport;
 
-    constructor(transport: GameTransport) {
+    constructor(repository: GameRepository, transport: GameTransport) {
+        this.repository = repository;
         this.transport = transport;
     }
 
-    create(identity: Identity, variant: ChessVariant, timeControl: TimeControl | null): OnlineGame {
+    async create(identity: Identity, variant: ChessVariant, timeControl: TimeControl | null): Promise<OnlineGame> {
         const game: Game = {
             id: crypto.randomUUID(),
             variant,
@@ -32,14 +36,17 @@ export class GameService {
             clock: timeControl ? new GameClock(timeControl, () => this.checkClock(game)) : null,
             drawOfferIndex: null,
             outcome: null,
+            moveTimes: [],
+            saving: Promise.resolve(),
         };
 
         this.games.set(game.id, game);
+        await this.save(game);
 
         return this.serialize(game, 0);
     }
 
-    join(gameId: string, identity: Identity): OnlineGame {
+    async join(gameId: string, identity: Identity): Promise<OnlineGame> {
         const game = this.find(gameId);
         const playerIndex = this.getPlayerIndex(game, identity);
 
@@ -48,12 +55,13 @@ export class GameService {
 
         game.players.push(this.toPlayer(identity));
         this.transport.broadcast(game.id, { event: "player-joined", session: this.getSession(game) });
+        await this.save(game);
 
         return this.serialize(game, 1);
     }
 
-    move(gameId: string, identity: Identity, { from, to, promotion }: Move): PlayedMove {
-        const { game, playerIndex } = this.findPlayedGame(gameId, identity);
+    async move(gameId: string, identity: Identity, { from, to, promotion }: Move): Promise<PlayedMove> {
+        const { game, playerIndex } = await this.findPlayedGame(gameId, identity);
 
         if (game.chess.getActivePlayerIndex() !== playerIndex) {
             throw new Exception("Not your turn", { status: 403 });
@@ -63,6 +71,7 @@ export class GameService {
         if (!move) throw new Exception("Illegal move", { status: 422 });
 
         game.clock?.press(playerIndex);
+        game.moveTimes.push(game.clock?.getState().times[playerIndex] ?? null);
         if (this.isOver(game)) game.clock?.stop();
         if (game.drawOfferIndex !== playerIndex || this.isOver(game)) game.drawOfferIndex = null;
 
@@ -72,32 +81,33 @@ export class GameService {
         };
 
         this.transport.broadcast(game.id, { event: "move", ...playedMove, session: this.getSession(game) });
+        await this.save(game);
 
         return playedMove;
     }
 
-    resign(gameId: string, identity: Identity): GameSession {
-        const { game, playerIndex } = this.findPlayedGame(gameId, identity);
-        this.finish(game, { state: "resignation", winner: this.getColor(1 - playerIndex) });
+    async resign(gameId: string, identity: Identity): Promise<GameSession> {
+        const { game, playerIndex } = await this.findPlayedGame(gameId, identity);
+        await this.finish(game, { state: "resignation", winner: this.getColor(1 - playerIndex) });
 
         return this.getSession(game);
     }
 
-    offerDraw(gameId: string, identity: Identity): GameSession {
-        const { game, playerIndex } = this.findPlayedGame(gameId, identity);
+    async offerDraw(gameId: string, identity: Identity): Promise<GameSession> {
+        const { game, playerIndex } = await this.findPlayedGame(gameId, identity);
 
         if (game.drawOfferIndex === null) {
-            this.setDrawOffer(game, playerIndex);
+            await this.setDrawOffer(game, playerIndex);
         } else if (game.drawOfferIndex !== playerIndex) {
-            this.finish(game, { state: "draw", reason: "agreement" });
+            await this.finish(game, { state: "draw", reason: "agreement" });
         }
 
         return this.getSession(game);
     }
 
-    declineDraw(gameId: string, identity: Identity): GameSession {
-        const { game, playerIndex } = this.findPlayedGame(gameId, identity);
-        if (game.drawOfferIndex === 1 - playerIndex) this.setDrawOffer(game, null);
+    async declineDraw(gameId: string, identity: Identity): Promise<GameSession> {
+        const { game, playerIndex } = await this.findPlayedGame(gameId, identity);
+        if (game.drawOfferIndex === 1 - playerIndex) await this.setDrawOffer(game, null);
 
         return this.getSession(game);
     }
@@ -115,40 +125,51 @@ export class GameService {
         return game;
     }
 
-    private findPlayedGame(gameId: string, identity: Identity): { game: Game; playerIndex: number } {
+    private async findPlayedGame(gameId: string, identity: Identity): Promise<{ game: Game; playerIndex: number }> {
         const game = this.find(gameId);
         const playerIndex = this.getPlayerIndex(game, identity);
 
         if (playerIndex === -1) throw new Exception("Not a player of this game", { status: 403 });
         if (game.players.length < 2) throw new Exception("Game has not started", { status: 409 });
 
-        this.checkClock(game);
+        await this.checkClock(game);
         if (this.isOver(game)) throw new Exception("Game is over", { status: 409 });
 
         return { game, playerIndex };
     }
 
-    private checkClock(game: Game): void {
+    private save(game: Game): Promise<void> {
+        if (game.players.every((player) => player.userId === null)) return Promise.resolve();
+
+        game.saving = game.saving
+            .then(() => this.repository.save(game))
+            .catch((error) => logger.error({ err: error, gameId: game.id }, "Failed to save the game"));
+
+        return game.saving;
+    }
+
+    private async checkClock(game: Game): Promise<void> {
         const flaggedIndex = game.clock?.getFlaggedIndex() ?? null;
         if (flaggedIndex === null || this.isOver(game)) return;
 
         const winner = this.getColor(1 - flaggedIndex);
 
-        this.finish(
+        await this.finish(
             game,
             game.chess.hasMatingMaterial(winner) ? { state: "timeout", winner } : { state: "draw", reason: "timeout" },
         );
     }
 
-    private finish(game: Game, outcome: GameOutcome): void {
+    private async finish(game: Game, outcome: GameOutcome): Promise<void> {
         game.outcome = outcome;
         game.clock?.stop();
-        this.setDrawOffer(game, null);
+        await this.setDrawOffer(game, null);
     }
 
-    private setDrawOffer(game: Game, playerIndex: number | null): void {
+    private async setDrawOffer(game: Game, playerIndex: number | null): Promise<void> {
         game.drawOfferIndex = playerIndex;
         this.transport.broadcast(game.id, { event: "update", session: this.getSession(game) });
+        await this.save(game);
     }
 
     private isOver(game: Game): boolean {
