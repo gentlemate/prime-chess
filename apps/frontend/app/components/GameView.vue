@@ -57,6 +57,10 @@ watch(
     },
 );
 
+watch([() => props.game.status.state, () => store.game], ([state]) => {
+    store.setFinished(state !== "ongoing");
+});
+
 onBeforeUnmount(() => {
     clearTimeout(resultTimeout);
 });

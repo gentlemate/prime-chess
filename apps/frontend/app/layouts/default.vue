@@ -18,9 +18,9 @@ let compactQuery: MediaQueryList | null = null;
 const title = computed<string>(() => (route.meta.title as string | undefined) ?? "prime-chess");
 
 const liveGamePath = computed<string | null>(() => {
-    if (!store.game) return null;
+    if (!store.liveGame) return null;
 
-    return store.game.type === "local" ? "/local" : `/online/${store.game.id}`;
+    return store.liveGame.type === "local" ? "/local" : `/online/${store.liveGame.id}`;
 });
 
 const links = computed(() => {

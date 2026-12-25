@@ -39,13 +39,14 @@ const quickStarts = [
 ];
 
 const currentGame = computed(() => {
-    if (!store.game) return null;
+    const game = store.liveGame;
+    if (!game) return null;
 
-    const moveCount: number = Math.ceil(store.game.state.moves.length / 2);
+    const moveCount: number = Math.ceil(game.state.moves.length / 2);
 
     return {
-        to: store.game.type === "local" ? "/local" : `/online/${store.game.id}`,
-        type: store.game.type === "local" ? "Local game" : "Online game",
+        to: game.type === "local" ? "/local" : `/online/${game.id}`,
+        type: game.type === "local" ? "Local game" : "Online game",
         moves: moveCount === 1 ? "1 move played" : `${moveCount} moves played`,
     };
 });

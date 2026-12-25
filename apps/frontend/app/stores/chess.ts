@@ -6,10 +6,12 @@ interface Game {
     type: "local" | "online";
     id: string;
     state: GameState;
+    isFinished: boolean;
 }
 
 export const useChessStore = defineStore("chess", () => {
     const game = ref<Game | null>(null);
+    const liveGame = computed<Game | null>(() => (game.value?.isFinished ? null : game.value));
 
     function storeGame(
         type: "local" | "online",
@@ -30,6 +32,7 @@ export const useChessStore = defineStore("chess", () => {
                 timeControl: options?.timeControl ?? null,
                 outcome: null,
             },
+            isFinished: false,
         };
     }
 
@@ -54,11 +57,17 @@ export const useChessStore = defineStore("chess", () => {
         game.value.state.outcome = outcome;
     }
 
+    function setFinished(isFinished: boolean) {
+        if (game.value) game.value.isFinished = isFinished;
+    }
+
     return {
         game,
+        liveGame,
         storeGame,
         storeInitialFen,
         storeMove,
         storeOutcome,
+        setFinished,
     };
 });
