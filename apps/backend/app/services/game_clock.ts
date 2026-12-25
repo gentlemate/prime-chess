@@ -8,10 +8,17 @@ export class GameClock {
     private timeout: NodeJS.Timeout | undefined;
     private onFlag: (playerIndex: number) => void;
 
-    constructor(timeControl: TimeControl, onFlag: (playerIndex: number) => void) {
-        this.times = [timeControl.initial * 1000, timeControl.initial * 1000];
+    constructor(timeControl: TimeControl, onFlag: (playerIndex: number) => void, times: number[] | null = null) {
+        this.times = times ?? [timeControl.initial * 1000, timeControl.initial * 1000];
         this.increment = timeControl.increment * 1000;
         this.onFlag = onFlag;
+    }
+
+    start(playerIndex: number): void {
+        clearTimeout(this.timeout);
+        this.runningIndex = playerIndex;
+        this.startedAt = performance.now();
+        this.timeout = setTimeout(() => this.onFlag(playerIndex), this.times[playerIndex] + 10);
     }
 
     press(playerIndex: number): void {
@@ -40,13 +47,6 @@ export class GameClock {
             times: this.times.map((_, index) => this.getRemainingTime(index)),
             runningIndex: this.runningIndex,
         };
-    }
-
-    private start(playerIndex: number): void {
-        clearTimeout(this.timeout);
-        this.runningIndex = playerIndex;
-        this.startedAt = performance.now();
-        this.timeout = setTimeout(() => this.onFlag(playerIndex), this.times[playerIndex] + 10);
     }
 
     private getRemainingTime(playerIndex: number): number {

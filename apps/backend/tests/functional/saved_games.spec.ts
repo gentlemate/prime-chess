@@ -1,9 +1,15 @@
 import Game from "#models/game";
 import games from "#services/games";
 import { test } from "@japa/runner";
+import { DateTime } from "luxon";
+import { setTimeout } from "node:timers/promises";
+import { GameService } from "#services/game_service";
 import testUtils from "@adonisjs/core/services/test_utils";
+import { GameRepository } from "#services/game_repository";
 import type { Identity } from "../../app/types/game.js";
-import { black, createUser, play, post, startGame, white } from "../helpers.js";
+import { black, createGame, createUser, play, post, startGame, white } from "../helpers.js";
+
+const restart = () => new GameService(new GameRepository(), { broadcast: () => {} });
 
 const guest: Identity = { userId: null, guestId: black.value, username: null };
 
@@ -70,6 +76,68 @@ test.group("Saved games", (group) => {
         const game = await Game.findOrFail(gameId);
 
         assert.deepEqual([game.status, game.winner], ["checkmate", "b"]);
+    });
+
+    test("resume a game after a restart without counting the downtime", async ({ client, assert, cleanup }) => {
+        const { user, player } = await createUser("alice");
+        const alice: Identity = { userId: user.id, guestId: null, username: user.username };
+        const gameId = await startGame(client, { initial: 180, increment: 0 }, [player, black]);
+        await play(client, gameId, ["e2e4", "e7e5"], [player, black]);
+        await setTimeout(400);
+
+        const service = restart();
+        cleanup(async () => {
+            await service.resign(gameId, guest);
+        });
+        cleanup(async () => {
+            await games.resign(gameId, alice);
+        });
+        const [first, second] = await Promise.all([service.join(gameId, alice), service.join(gameId, guest)]);
+        const move = await service.move(gameId, alice, { from: "g1", to: "f3" });
+        const game = await Game.findOrFail(gameId);
+
+        assert.lengthOf(first.state.moves, 2);
+        assert.equal(second.playerIndex, 1);
+        assert.deepEqual(first.session.players, [{ username: "alice" }, { username: null }]);
+        assert.equal(first.session.clock!.runningIndex, 0);
+        assert.isAbove(first.session.clock!.times[0], 179900);
+        assert.equal(move.ply, 3);
+        assert.lengthOf(game.moves, 3);
+        assert.isTrue(game.moves.every(({ time }) => time !== null));
+    });
+
+    test("keep the result after a restart", async ({ client, assert }) => {
+        const { user, player } = await createUser("alice");
+        const gameId = await startGame(client, { initial: 180, increment: 0 }, [player, black]);
+        await play(client, gameId, ["e2e4"], [player, black]);
+        await post(client, `/games/${gameId}/resign`, player);
+        const { session } = await restart().join(gameId, { userId: user.id, guestId: null, username: "alice" });
+
+        assert.deepEqual(session.outcome, { state: "resignation", winner: "b" });
+        assert.isNull(session.clock!.runningIndex);
+    });
+
+    test("delete the games nobody joined after a day", async ({ client, assert }) => {
+        const { player } = await createUser("alice");
+        const waitingId = await createGame(client, null, player);
+        const recentId = await createGame(client, null, player);
+        const startedId = await startGame(client, null, [player, black]);
+        const old = { createdAt: DateTime.now().minus({ hours: 25 }).toSQL()! };
+        await Game.query().whereIn("id", [waitingId, startedId]).update(old);
+        await restart().cleanUp();
+
+        assert.isNull(await Game.find(waitingId));
+        assert.isNotNull(await Game.find(recentId));
+        assert.isNotNull(await Game.find(startedId));
+    });
+
+    test("forget the idle games between guests", async ({ client, assert }) => {
+        const gameId = await startGame(client);
+        await games.cleanUp(Date.now() + 25 * 60 * 60 * 1000);
+        const response = await post(client, `/games/${gameId}/join`, white);
+
+        response.assertStatus(404);
+        assert.isFalse(await games.isPlayer(gameId, guest));
     });
 
     test("only let the players listen to a game", async ({ client, assert }) => {

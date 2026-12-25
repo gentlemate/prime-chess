@@ -24,4 +24,17 @@ export interface Game {
     outcome: GameOutcome | null;
     moveTimes: (number | null)[];
     saving: Promise<void>;
+    lastActivityAt: number;
+}
+
+export interface StoredGame {
+    id: string;
+    variant: ChessVariant;
+    timeControl: TimeControl | null;
+    initialFen: string;
+    moves: StoredMove[];
+    players: Identity[];
+    times: number[] | null;
+    drawOfferIndex: number | null;
+    outcome: GameOutcome | null;
 }

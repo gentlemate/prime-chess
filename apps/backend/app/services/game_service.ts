@@ -3,8 +3,8 @@ import logger from "@adonisjs/core/services/logger";
 import { Exception } from "@adonisjs/core/exceptions";
 import type { GameTransport } from "#services/game_transport";
 import type { GameRepository } from "#services/game_repository";
-import type { Game, Identity } from "../types/game.js";
-import { chess, type HistoryEntry } from "@primechess/chess-lib";
+import type { Game, Identity, StoredGame } from "../types/game.js";
+import { chess, type Chess, type HistoryEntry } from "@primechess/chess-lib";
 import {
     ChessVariant,
     type GameOutcome,
@@ -16,8 +16,11 @@ import {
     type TimeControl,
 } from "@primechess/types";
 
+const idleLimit = 24 * 60 * 60 * 1000;
+
 export class GameService {
     private games = new Map<string, Game>();
+    private loadings = new Map<string, Promise<Game | null>>();
     private repository: GameRepository;
     private transport: GameTransport;
 
@@ -38,6 +41,7 @@ export class GameService {
             outcome: null,
             moveTimes: [],
             saving: Promise.resolve(),
+            lastActivityAt: Date.now(),
         };
 
         this.games.set(game.id, game);
@@ -47,13 +51,14 @@ export class GameService {
     }
 
     async join(gameId: string, identity: Identity): Promise<OnlineGame> {
-        const game = this.find(gameId);
+        const game = await this.find(gameId);
         const playerIndex = this.getPlayerIndex(game, identity);
 
         if (playerIndex !== -1) return this.serialize(game, playerIndex);
         if (game.players.length >= 2) throw new Exception("Game is full", { status: 403 });
 
         game.players.push(this.toPlayer(identity));
+        game.lastActivityAt = Date.now();
         this.transport.broadcast(game.id, { event: "player-joined", session: this.getSession(game) });
         await this.save(game);
 
@@ -74,6 +79,7 @@ export class GameService {
         game.moveTimes.push(game.clock?.getState().times[playerIndex] ?? null);
         if (this.isOver(game)) game.clock?.stop();
         if (game.drawOfferIndex !== playerIndex || this.isOver(game)) game.drawOfferIndex = null;
+        game.lastActivityAt = Date.now();
 
         const playedMove: PlayedMove = {
             move: { from, to, promotion: move.promotion },
@@ -112,21 +118,32 @@ export class GameService {
         return this.getSession(game);
     }
 
-    isPlayer(gameId: string, identity: Identity): boolean {
-        const game = this.games.get(gameId);
+    async isPlayer(gameId: string, identity: Identity): Promise<boolean> {
+        const game = this.games.get(gameId) ?? (await this.load(gameId));
 
-        return game !== undefined && this.getPlayerIndex(game, identity) !== -1;
+        return game !== null && this.getPlayerIndex(game, identity) !== -1;
     }
 
-    private find(gameId: string): Game {
-        const game = this.games.get(gameId);
+    async cleanUp(now: number = Date.now()): Promise<void> {
+        for (const game of this.games.values()) {
+            if (now - game.lastActivityAt < idleLimit) continue;
+
+            game.clock?.stop();
+            this.games.delete(game.id);
+        }
+
+        await this.repository.deleteUnjoined(new Date(now - idleLimit));
+    }
+
+    private async find(gameId: string): Promise<Game> {
+        const game = this.games.get(gameId) ?? (await this.load(gameId));
         if (!game) throw new Exception("Game not found", { status: 404 });
 
         return game;
     }
 
     private async findPlayedGame(gameId: string, identity: Identity): Promise<{ game: Game; playerIndex: number }> {
-        const game = this.find(gameId);
+        const game = await this.find(gameId);
         const playerIndex = this.getPlayerIndex(game, identity);
 
         if (playerIndex === -1) throw new Exception("Not a player of this game", { status: 403 });
@@ -136,6 +153,44 @@ export class GameService {
         if (this.isOver(game)) throw new Exception("Game is over", { status: 409 });
 
         return { game, playerIndex };
+    }
+
+    private load(gameId: string): Promise<Game | null> {
+        const loading =
+            this.loadings.get(gameId) ??
+            this.repository
+                .find(gameId)
+                .then((storedGame) => (storedGame ? this.restore(storedGame) : null))
+                .finally(() => this.loadings.delete(gameId));
+
+        this.loadings.set(gameId, loading);
+
+        return loading;
+    }
+
+    private restore({ initialFen, moves, times, ...storedGame }: StoredGame): Game {
+        const board: Chess =
+            storedGame.variant === ChessVariant.FischerRandom
+                ? chess.fischerRandomFromFen(initialFen)
+                : chess.fromFen(initialFen);
+
+        moves.forEach(({ from, to, promotion }) => board.tryMove(from, to, promotion));
+
+        const game: Game = {
+            ...storedGame,
+            chess: board,
+            clock: storedGame.timeControl
+                ? new GameClock(storedGame.timeControl, () => this.checkClock(game), times)
+                : null,
+            moveTimes: moves.map(({ time }) => time),
+            saving: Promise.resolve(),
+            lastActivityAt: Date.now(),
+        };
+
+        if (moves.length > 0 && !this.isOver(game)) game.clock?.start(board.getActivePlayerIndex());
+        this.games.set(game.id, game);
+
+        return game;
     }
 
     private save(game: Game): Promise<void> {
@@ -168,6 +223,7 @@ export class GameService {
 
     private async setDrawOffer(game: Game, playerIndex: number | null): Promise<void> {
         game.drawOfferIndex = playerIndex;
+        game.lastActivityAt = Date.now();
         this.transport.broadcast(game.id, { event: "update", session: this.getSession(game) });
         await this.save(game);
     }
