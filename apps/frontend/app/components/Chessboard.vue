@@ -151,7 +151,7 @@ const onDragEnd = (from: string, to: string | null): void => {
                     :isLegal="isLegalSquare(getSquareName(column, row))"
                     :isActive="isActiveSquare(getSquareName(column, row))"
                     :isChecked="isCheckedSquare(getSquareName(column, row))"
-                    :isDraggable="isInteractive"
+                    :isDraggable="isInteractive && canMove && !!legalMoves[getSquareName(column, row)]"
                     @click="onSquareClick(getSquareName(column, row))"
                     @drag-start="onDragStart"
                     @drag-end="onDragEnd"

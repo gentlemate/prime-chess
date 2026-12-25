@@ -49,12 +49,12 @@ const colorClass = computed(() => {
 });
 
 watch(
-    pieceEl,
-    (element) => {
+    [pieceEl, () => props.isDraggable],
+    ([element, isDraggable]) => {
         draggable?.kill();
         draggable = undefined;
 
-        if (!element || !props.isDraggable) return;
+        if (!element || !isDraggable) return;
 
         draggable = Draggable.create(element, {
             type: "x,y",
