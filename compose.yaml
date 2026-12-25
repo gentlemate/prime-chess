@@ -1,0 +1,63 @@
+name: prime-chess
+
+services:
+    postgres:
+        image: postgres:18-alpine
+        environment:
+            POSTGRES_USER: root
+            POSTGRES_PASSWORD: root
+            POSTGRES_DB: app
+        ports:
+            - 127.0.0.1:5432:5432
+        volumes:
+            - postgres:/var/lib/postgresql
+        configs:
+            - source: create-test-database
+              target: /docker-entrypoint-initdb.d/create-test-database.sql
+        healthcheck:
+            test: pg_isready --username root --dbname app
+            interval: 5s
+            timeout: 5s
+            retries: 10
+
+    pgadmin:
+        image: dpage/pgadmin4:9
+        environment:
+            PGADMIN_DEFAULT_EMAIL: admin@example.com
+            PGADMIN_DEFAULT_PASSWORD: root
+            PGADMIN_CONFIG_SERVER_MODE: "False"
+            PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+        ports:
+            - 127.0.0.1:5050:80
+        volumes:
+            - pgadmin:/var/lib/pgadmin
+        configs:
+            - source: pgadmin-servers
+              target: /pgadmin4/servers.json
+        depends_on:
+            postgres:
+                condition: service_healthy
+
+volumes:
+    postgres:
+    pgadmin:
+
+configs:
+    create-test-database:
+        content: CREATE DATABASE app_test;
+    pgadmin-servers:
+        content: |
+            {
+                "Servers": {
+                    "1": {
+                        "Name": "prime-chess",
+                        "Group": "Servers",
+                        "Host": "postgres",
+                        "Port": 5432,
+                        "MaintenanceDB": "app",
+                        "Username": "root",
+                        "PasswordExecCommand": "echo root",
+                        "ConnectionParameters": { "sslmode": "prefer" }
+                    }
+                }
+            }
