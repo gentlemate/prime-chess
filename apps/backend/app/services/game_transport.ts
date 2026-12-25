@@ -1,12 +1,20 @@
-import transmit from "@adonisjs/transmit/services/main";
 import type { GameEvent } from "@primechess/types";
+import type { RealtimeServer } from "#services/realtime";
 
 export interface GameTransport {
     broadcast(gameId: string, event: GameEvent): void;
 }
 
-export class TransmitTransport implements GameTransport {
+export const getGameRoom = (gameId: string): string => `games/${gameId}`;
+
+export class SocketTransport implements GameTransport {
+    private realtime: RealtimeServer;
+
+    constructor(realtime: RealtimeServer) {
+        this.realtime = realtime;
+    }
+
     broadcast(gameId: string, event: GameEvent): void {
-        transmit.broadcast(`games/${gameId}`, event);
+        this.realtime.to(getGameRoom(gameId)).emit("game:event", gameId, event);
     }
 }

@@ -1,13 +1,14 @@
 import type { Move } from "@primechess/chess-lib";
 import type { GameEvent, GameSession, PromotionPiece } from "@primechess/types";
 import { ApiError, ApiService } from "~/services/ApiService";
+import { RealtimeService } from "~/services/RealtimeService";
 import type { ReceivedClock } from "~/types/ChessGame";
 
 export function useChessOnline(gameId: string) {
     const store = useChessStore();
     const core = useChessCore();
 
-    let unsubscribe: (() => Promise<void>) | null = null;
+    let unsubscribe: (() => void) | null = null;
     const playerIndex = ref<number | undefined>(undefined);
     const session = ref<GameSession | null>(null);
     const clock = ref<ReceivedClock | null>(null);
@@ -36,10 +37,10 @@ export function useChessOnline(gameId: string) {
     onMounted(async () => {
         try {
             await ApiService.joinGame(gameId);
-            unsubscribe = await ApiService.subscribe(gameId, receiveEvent, resync);
+            unsubscribe = await RealtimeService.subscribe(gameId, receiveEvent, resync);
 
             if (isUnmounted) {
-                await unsubscribe();
+                unsubscribe();
                 return;
             }
 

@@ -1,5 +1,6 @@
 import type { ChessVariant, TimeControl } from "@primechess/types";
 import { ApiService } from "~/services/ApiService";
+import { RealtimeService } from "~/services/RealtimeService";
 
 export function useCreateGame() {
     const store = useChessStore();
@@ -7,7 +8,7 @@ export function useCreateGame() {
     const hasError = ref<boolean>(false);
     const invitedGameId = ref<string | null>(null);
 
-    let unsubscribe: (() => Promise<void>) | null = null;
+    let unsubscribe: (() => void) | null = null;
     let isUnmounted = false;
 
     async function createLocalGame(variant: ChessVariant, timeControl: TimeControl | null = null): Promise<void> {
@@ -21,7 +22,7 @@ export function useCreateGame() {
 
         try {
             const { gameId } = await ApiService.createGame(variant, timeControl);
-            const stopListening = await ApiService.subscribe(
+            const stopListening = await RealtimeService.subscribe(
                 gameId,
                 (data) => {
                     if (data.event === "player-joined") openInvitedGame(gameId);
@@ -30,7 +31,7 @@ export function useCreateGame() {
             );
 
             if (isUnmounted) {
-                await stopListening();
+                stopListening();
                 return;
             }
 
@@ -44,18 +45,16 @@ export function useCreateGame() {
         }
     }
 
-    async function stopWaiting(): Promise<void> {
-        const stopListening = unsubscribe;
-
+    function stopWaiting(): void {
+        unsubscribe?.();
         unsubscribe = null;
         invitedGameId.value = null;
-        await stopListening?.();
     }
 
     async function openInvitedGame(gameId: string): Promise<void> {
         if (invitedGameId.value !== gameId) return;
 
-        await stopWaiting();
+        stopWaiting();
         if (!isUnmounted) await navigateTo(`/online/${gameId}`);
     }
 

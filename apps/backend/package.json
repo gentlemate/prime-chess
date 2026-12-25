@@ -49,6 +49,7 @@
         "hot-hook": "^1.1.0",
         "pino-pretty": "^13.2.0",
         "prettier": "^3.10.1",
+        "socket.io-client": "^4.8.4",
         "typescript": "~6.0.3",
         "youch": "^4.1.1"
     },
@@ -57,13 +58,13 @@
         "@adonisjs/core": "^7.7.0",
         "@adonisjs/cors": "^3.0.1",
         "@adonisjs/lucid": "^22.5.0",
-        "@adonisjs/transmit": "^3.0.3",
         "@primechess/chess-lib": "workspace:*",
         "@primechess/types": "workspace:*",
         "@vinejs/vine": "^4.4.0",
         "luxon": "^3.7.2",
         "pg": "^8.23.1",
-        "reflect-metadata": "^0.2.2"
+        "reflect-metadata": "^0.2.2",
+        "socket.io": "^4.8.4"
     },
     "hotHook": {
         "boundaries": [

@@ -37,7 +37,6 @@ export default defineConfig({
         () => import("@adonisjs/cors/cors_provider"),
         () => import("@adonisjs/lucid/database_provider"),
         () => import("@adonisjs/auth/auth_provider"),
-        () => import("@adonisjs/transmit/transmit_provider"),
     ],
 
     /*
@@ -52,6 +51,7 @@ export default defineConfig({
         () => import("#start/routes"),
         () => import("#start/kernel"),
         { file: () => import("#start/games"), environment: ["web"] },
+        { file: () => import("#start/realtime"), environment: ["web", "test"] },
     ],
 
     /*
