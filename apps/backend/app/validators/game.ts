@@ -12,3 +12,13 @@ export const createGameValidator = vine.compile(
             .nullable(),
     }),
 );
+
+const square = () => vine.string().regex(/^[a-z]\d{1,2}$/);
+
+export const moveValidator = vine.compile(
+    vine.object({
+        from: square(),
+        to: square(),
+        promotion: vine.enum(["q", "r", "b", "n"]).optional(),
+    }),
+);

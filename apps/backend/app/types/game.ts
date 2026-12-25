@@ -1,6 +1,6 @@
-import { type Chess } from "@primechess/chess-lib";
-import { type ChessVariant, type GameOutcome, type TimeControl } from "@primechess/types";
-import { type GameClock } from "../services/game_clock.js";
+import type { Chess } from "@primechess/chess-lib";
+import type { GameClock } from "#services/game_clock";
+import type { ChessVariant, GameOutcome, TimeControl } from "@primechess/types";
 
 export interface Game {
     id: string;
