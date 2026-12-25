@@ -61,6 +61,10 @@ export const useChessStore = defineStore("chess", () => {
         if (game.value) game.value.isFinished = isFinished;
     }
 
+    function clearGame() {
+        game.value = null;
+    }
+
     return {
         game,
         liveGame,
@@ -69,5 +73,6 @@ export const useChessStore = defineStore("chess", () => {
         storeMove,
         storeOutcome,
         setFinished,
+        clearGame,
     };
 });

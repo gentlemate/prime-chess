@@ -1,6 +1,6 @@
 import type { Move } from "@primechess/chess-lib";
 import type { GameEvent, GameSession, PromotionPiece } from "@primechess/types";
-import { ApiService } from "~/services/ApiService";
+import { ApiError, ApiService } from "~/services/ApiService";
 import type { ReceivedClock } from "~/types/ChessGame";
 
 export function useChessOnline(gameId: string) {
@@ -27,23 +27,30 @@ export function useChessOnline(gameId: string) {
     );
 
     let isLoaded = false;
+    let isUnmounted = false;
     let pendingEvents: GameEvent[] = [];
 
     onMounted(async () => {
         try {
             await ApiService.joinGame(gameId);
-            unsubscribe = await ApiService.subscribe(gameId, receiveEvent);
+            unsubscribe = await ApiService.subscribe(gameId, receiveEvent, resync);
+
+            if (isUnmounted) {
+                await unsubscribe();
+                return;
+            }
 
             await sync();
             core.playerInFrontIndex.value = playerIndex.value ?? 0;
             document.addEventListener("visibilitychange", resync);
         } catch (error) {
             console.error("Failed to join game.", error);
-            navigateTo("/");
+            if (!isUnmounted) navigateTo("/");
         }
     });
 
     onUnmounted(() => {
+        isUnmounted = true;
         document.removeEventListener("visibilitychange", resync);
         unsubscribe?.();
     });
@@ -81,7 +88,16 @@ export function useChessOnline(gameId: string) {
     function resync(): void {
         if (document.visibilityState !== "visible" || !isLoaded) return;
 
-        sync().catch((error) => console.error("Failed to resync game.", error));
+        sync().catch(handleSyncError);
+    }
+
+    function handleSyncError(error: unknown): void {
+        console.error("Failed to resync game.", error);
+
+        if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
+            store.clearGame();
+            navigateTo("/");
+        }
     }
 
     function applySession(data: GameSession): void {
@@ -102,7 +118,7 @@ export function useChessOnline(gameId: string) {
         if (data.ply <= playedHalfmoves) return;
 
         if (data.ply > playedHalfmoves + 1) {
-            sync().catch((error) => console.error("Failed to resync game.", error));
+            sync().catch(handleSyncError);
             return;
         }
 

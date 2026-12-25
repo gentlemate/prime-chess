@@ -17,6 +17,7 @@ export class ApiError extends Error {
 
 export class ApiService {
     private static transmit: Transmit | null = null;
+    private static reconnectHandlers = new Map<string, () => void>();
 
     private static async request<T>(method: "GET" | "POST", path: string, body: object = {}): Promise<T> {
         const { $apiBaseUrl } = useNuxtApp();
@@ -60,15 +61,34 @@ export class ApiService {
         await this.request("POST", `/games/${gameId}/draw/decline`);
     }
 
-    static async subscribe(gameId: string, onMessage: (data: GameEvent) => void): Promise<() => Promise<void>> {
+    static async subscribe(
+        gameId: string,
+        onMessage: (data: GameEvent) => void,
+        onReconnect: () => void,
+    ): Promise<() => Promise<void>> {
         const { $apiBaseUrl } = useNuxtApp();
-        this.transmit ??= new Transmit({ baseUrl: $apiBaseUrl });
+        const channel = `games/${gameId}`;
 
-        const subscription = this.transmit.subscription(`games/${gameId}`);
+        this.transmit ??= new Transmit({
+            baseUrl: $apiBaseUrl,
+            maxReconnectAttempts: 0,
+            onSubscription: (name) => this.reconnectHandlers.get(name)?.(),
+            onSubscribeFailed: () => this.reconnectHandlers.forEach((handler) => handler()),
+        });
+
+        const subscription = this.transmit.subscription(channel);
         const stopListening = subscription.onMessage(onMessage);
         await subscription.create();
 
+        if (!subscription.isCreated) {
+            stopListening();
+            throw new Error("Failed to listen to the game");
+        }
+
+        this.reconnectHandlers.set(channel, onReconnect);
+
         return async () => {
+            this.reconnectHandlers.delete(channel);
             stopListening();
             await subscription.delete();
         };
