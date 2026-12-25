@@ -12,6 +12,9 @@ export function useChessOnline(gameId: string) {
     const session = ref<GameSession | null>(null);
     const clock = ref<ReceivedClock | null>(null);
 
+    const playerNames = computed<string[]>(
+        () => session.value?.players.map(({ username }) => username ?? "Guest") ?? [],
+    );
     const isWaiting = computed<boolean>(() => session.value?.hasStarted === false);
     const isPlaying = computed<boolean>(
         () => session.value?.hasStarted === true && core.status.value.state === "ongoing",
@@ -139,6 +142,7 @@ export function useChessOnline(gameId: string) {
         ...core,
         playerIndex,
         clock,
+        playerNames,
         isWaiting,
         isPlaying,
         isDrawOffered,

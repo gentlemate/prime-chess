@@ -25,6 +25,7 @@ const sides = computed(() => {
 
     return [1 - front, front].map((index) => ({
         color: colors[index]!,
+        name: props.game.playerNames?.[index] ?? (index === 0 ? "White" : "Black"),
         time: clocks.value[index]?.time ?? 0,
         severity: clocks.value[index]?.severity ?? "success",
         isActive: !result.value && index === props.game.activePlayerIndex,

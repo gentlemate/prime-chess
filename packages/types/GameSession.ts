@@ -8,8 +8,13 @@ export type ClockState = {
     runningIndex: number | null;
 };
 
+export type SessionPlayer = {
+    username: string | null;
+};
+
 export type GameSession = {
     hasStarted: boolean;
+    players: SessionPlayer[];
     drawOfferIndex: number | null;
     outcome: GameOutcome | null;
     clock: ClockState | null;

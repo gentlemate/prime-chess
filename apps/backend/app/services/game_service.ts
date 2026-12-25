@@ -194,6 +194,7 @@ export class GameService {
     private getSession(game: Game): GameSession {
         return {
             hasStarted: game.players.length === 2,
+            players: game.players.map(({ username }) => ({ username })),
             drawOfferIndex: game.drawOfferIndex,
             outcome: game.outcome,
             clock: game.clock?.getState() ?? null,

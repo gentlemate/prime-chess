@@ -1,6 +1,7 @@
 <script setup lang="ts">
 defineProps<{
     color: string;
+    name: string;
     time: number;
     severity: string;
     isActive: boolean;
@@ -13,7 +14,7 @@ defineProps<{
         <span class="bg-surface-600 grid size-10 shrink-0 place-items-center rounded-full p-1">
             <img :src="getPieceImage(color, 'k')" alt="" />
         </span>
-        <span class="font-semibold text-white">{{ color === "w" ? "White" : "Black" }}</span>
+        <span class="truncate font-semibold text-white">{{ name }}</span>
         <Tag v-if="isYou" severity="info">You</Tag>
         <Tag
             :severity="severity"
