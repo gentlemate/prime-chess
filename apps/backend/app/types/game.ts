@@ -18,7 +18,7 @@ export interface Game {
     variant: ChessVariant;
     timeControl: TimeControl | null;
     chess: Chess;
-    players: Identity[];
+    players: (Identity | null)[];
     clock: GameClock | null;
     drawOfferIndex: number | null;
     outcome: GameOutcome | null;
@@ -33,7 +33,7 @@ export interface StoredGame {
     timeControl: TimeControl | null;
     initialFen: string;
     moves: StoredMove[];
-    players: Identity[];
+    players: (Identity | null)[];
     times: number[] | null;
     drawOfferIndex: number | null;
     outcome: GameOutcome | null;

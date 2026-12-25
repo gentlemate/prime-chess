@@ -13,8 +13,8 @@ export function useChessOnline(gameId: string) {
     const session = ref<GameSession | null>(null);
     const clock = ref<ReceivedClock | null>(null);
 
-    const playerNames = computed<string[]>(
-        () => session.value?.players.map(({ username }) => username ?? "Guest") ?? [],
+    const playerNames = computed<(string | null)[]>(
+        () => session.value?.players.map((player) => player && (player.username ?? "Guest")) ?? [],
     );
     const isWaiting = computed<boolean>(() => session.value?.hasStarted === false);
     const isPlaying = computed<boolean>(

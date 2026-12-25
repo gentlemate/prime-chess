@@ -7,7 +7,7 @@ import { once } from "node:events";
 import { post, white } from "../helpers.js";
 
 const guestCookies = async (client: ApiClient): Promise<{ gameId: string; cookie: string }> => {
-    const response = await client.post("/games/create").json({ variant: 0, timeControl: null });
+    const response = await client.post("/games/create").json({ variant: 0, timeControl: null, side: "white" });
     const cookies = [response.headers()["set-cookie"] ?? []].flat();
 
     return { gameId: response.body().gameId, cookie: cookies.map((value) => value.split(";")[0]).join("; ") };

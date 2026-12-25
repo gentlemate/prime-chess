@@ -10,6 +10,7 @@ export const createGameValidator = vine.compile(
                 increment: vine.number().withoutDecimals().range([0, 60]),
             })
             .nullable(),
+        side: vine.enum(["white", "random", "black"]),
     }),
 );
 

@@ -4,7 +4,7 @@ import { black, createGame, play, post, startGame, stranger, white } from "../he
 
 test.group("Games", () => {
     test("give an identity to a new guest", async ({ client, assert }) => {
-        const response = await client.post("/games/create").json({ variant: 0, timeControl: null });
+        const response = await client.post("/games/create").json({ variant: 0, timeControl: null, side: "random" });
 
         response.assertStatus(200);
         assert.isString(response.cookie(identityConfig.guestCookie)?.value);
@@ -18,6 +18,41 @@ test.group("Games", () => {
         assert.isFalse(alone.body().session.hasStarted);
         assert.isTrue(joined.body().session.hasStarted);
         assert.equal(joined.body().playerIndex, 1);
+    });
+
+    test("give the other side to the opponent when the creator takes the blacks", async ({ client, assert }) => {
+        const gameId = await createGame(client, null, black, "black");
+        const alone = await post(client, `/games/${gameId}/join`, black);
+        const joined = await post(client, `/games/${gameId}/join`, white);
+        await play(client, gameId, ["e2e4", "e7e5"]);
+
+        assert.equal(alone.body().playerIndex, 1);
+        assert.isFalse(alone.body().session.hasStarted);
+        assert.deepEqual(alone.body().session.players, [null, { username: null }]);
+        assert.equal(joined.body().playerIndex, 0);
+        assert.isTrue(joined.body().session.hasStarted);
+    });
+
+    test("draw the side of the creator", async ({ client, assert }) => {
+        const sides = new Set<number>();
+
+        for (let index = 0; index < 60 && sides.size < 2; index++) {
+            const response = await post(client, "/games/create", white, {
+                variant: 0,
+                timeControl: null,
+                side: "random",
+            });
+            sides.add(response.body().playerIndex);
+        }
+
+        assert.sameMembers([...sides], [0, 1]);
+    });
+
+    test("refuse an invalid side", async ({ client }) => {
+        for (const side of ["red", null, undefined]) {
+            const response = await post(client, "/games/create", white, { variant: 0, timeControl: null, side });
+            response.assertStatus(422);
+        }
     });
 
     test("let a player come back but refuse a third player", async ({ client, assert }) => {
@@ -65,7 +100,7 @@ test.group("Games", () => {
 
     test("refuse an invalid time control", async ({ client }) => {
         for (const timeControl of [{ initial: 10, increment: 0 }, { initial: 60, increment: 90 }, "5+0"]) {
-            const response = await post(client, "/games/create", white, { variant: 0, timeControl });
+            const response = await post(client, "/games/create", white, { variant: 0, timeControl, side: "white" });
             response.assertStatus(422);
         }
     });

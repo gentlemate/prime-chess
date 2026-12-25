@@ -5,9 +5,9 @@ import { createGameValidator, moveValidator } from "#validators/game";
 
 export default class GamesController {
     async create(ctx: HttpContext) {
-        const { variant, timeControl } = await ctx.request.validateUsing(createGameValidator);
+        const { variant, timeControl, side } = await ctx.request.validateUsing(createGameValidator);
 
-        return games.create(this.identify(ctx), variant, timeControl);
+        return games.create(this.identify(ctx), variant, timeControl, side);
     }
 
     async join(ctx: HttpContext) {

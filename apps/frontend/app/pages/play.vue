@@ -8,7 +8,7 @@ import MicrochipAi from "@primeicons/vue/microchip-ai";
 import SlidersH from "@primeicons/vue/sliders-h";
 import Stopwatch from "@primeicons/vue/stopwatch";
 import Users from "@primeicons/vue/users";
-import { ChessVariant, type TimeControl } from "@primechess/types";
+import { ChessVariant, type SideChoice, type TimeControl } from "@primechess/types";
 import { gsap } from "gsap";
 
 definePageMeta({ title: "Create a game" });
@@ -67,6 +67,12 @@ const variants = [
     { name: "Fischer random", type: ChessVariant.FischerRandom },
 ];
 
+const sides: { name: string; type: SideChoice }[] = [
+    { name: "White", type: "white" },
+    { name: "Random", type: "random" },
+    { name: "Black", type: "black" },
+];
+
 const speeds: { category: string; timeControl: TimeControl }[] = [
     { category: "Bullet", timeControl: { initial: 60, increment: 0 } },
     { category: "Bullet", timeControl: { initial: 120, increment: 1 } },
@@ -86,6 +92,7 @@ const inviteEl = ref<HTMLElement | null>(null);
 const opponentType = ref<OpponentType>(route.query.opponent === "friend" ? "friend" : "local");
 const opponent = computed(() => opponents.find((option) => option.type === opponentType.value)!);
 const variant = ref(variants[0]!);
+const side = ref<SideChoice>("random");
 const speedType = ref<string>("unlimited");
 const customMinutes = ref<number>(30);
 const customIncrement = ref<number>(0);
@@ -113,7 +120,7 @@ let copiedTimeout: ReturnType<typeof setTimeout> | undefined;
 
 const createGame = async (): Promise<void> => {
     if (opponent.value.type === "friend") {
-        await createOnlineGame(variant.value.type, timeControl.value);
+        await createOnlineGame(variant.value.type, timeControl.value, side.value);
     } else {
         await createLocalGame(variant.value.type, timeControl.value);
     }
@@ -194,6 +201,20 @@ useAnimations(ringsEl, () => {
                         :disabled="isWaiting"
                         fluid
                         aria-label="Variant"
+                    />
+                </div>
+
+                <div v-if="opponent.type === 'friend'" class="flex flex-col gap-2">
+                    <span class="text-surface-400 text-sm">Your side</span>
+                    <SelectButton
+                        v-model="side"
+                        :options="sides"
+                        optionLabel="name"
+                        optionValue="type"
+                        :allowEmpty="false"
+                        :disabled="isWaiting"
+                        fluid
+                        aria-label="Your side"
                     />
                 </div>
 

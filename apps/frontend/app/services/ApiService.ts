@@ -1,4 +1,4 @@
-import { ChessVariant, type Account, type Move, type OnlineGame, type TimeControl } from "@primechess/types";
+import type { ChessVariant, Account, Move, OnlineGame, SideChoice, TimeControl } from "@primechess/types";
 import type { AccountDetails, Credentials } from "~/types/Credentials";
 
 interface FieldError {
@@ -43,11 +43,8 @@ export class ApiService {
         await this.request("POST", "/auth/logout");
     }
 
-    static createGame(
-        variant: ChessVariant = ChessVariant.Standard,
-        timeControl: TimeControl | null = null,
-    ): Promise<OnlineGame> {
-        return this.request("POST", "/games/create", { variant, timeControl });
+    static createGame(variant: ChessVariant, timeControl: TimeControl | null, side: SideChoice): Promise<OnlineGame> {
+        return this.request("POST", "/games/create", { variant, timeControl, side });
     }
 
     static joinGame(gameId: string): Promise<OnlineGame> {

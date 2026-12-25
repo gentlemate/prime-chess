@@ -5,4 +5,5 @@ export * from "./GameState.js";
 export * from "./Move.js";
 export * from "./OnlineGame.js";
 export * from "./Realtime.js";
+export * from "./SideChoice.js";
 export * from "./TimeControl.js";

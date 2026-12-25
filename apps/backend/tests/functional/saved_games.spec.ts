@@ -106,6 +106,23 @@ test.group("Saved games", (group) => {
         assert.isTrue(game.moves.every(({ time }) => time !== null));
     });
 
+    test("keep the free side after a restart", async ({ client, assert }) => {
+        const { user, player } = await createUser("alice");
+        const gameId = await createGame(client, null, player, "black");
+        const service = restart();
+        const back = await service.join(gameId, { userId: user.id, guestId: null, username: "alice" });
+        const joined = await service.join(gameId, guest);
+        const game = await Game.findOrFail(gameId);
+
+        assert.equal(back.playerIndex, 1);
+        assert.isFalse(back.session.hasStarted);
+        assert.equal(joined.playerIndex, 0);
+        assert.isTrue(joined.session.hasStarted);
+        assert.equal(game.blackUserId, user.id);
+        assert.equal(game.whiteGuestId, black.value);
+        assert.isNotNull(game.startedAt);
+    });
+
     test("keep the result after a restart", async ({ client, assert }) => {
         const { user, player } = await createUser("alice");
         const gameId = await startGame(client, { initial: 180, increment: 0 }, [player, black]);

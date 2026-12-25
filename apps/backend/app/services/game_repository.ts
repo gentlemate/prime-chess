@@ -24,7 +24,9 @@ export class GameRepository {
                 record.initialTime === null ? null : { initial: record.initialTime, increment: record.increment ?? 0 },
             initialFen: record.initialFen,
             moves: record.moves,
-            players: record.startedAt ? players : players.slice(0, 1),
+            players: record.startedAt
+                ? players
+                : players.map((player) => (player.userId === null && player.guestId === null ? null : player)),
             times: record.whiteTime === null || record.blackTime === null ? null : [record.whiteTime, record.blackTime],
             drawOfferIndex: record.drawOfferIndex,
             outcome: this.getOutcome(record),
@@ -51,8 +53,8 @@ export class GameRepository {
             })),
             initialTime: game.timeControl?.initial ?? null,
             increment: game.timeControl?.increment ?? null,
-            whiteUserId: white.userId,
-            whiteGuestId: white.guestId,
+            whiteUserId: white?.userId ?? null,
+            whiteGuestId: white?.guestId ?? null,
             blackUserId: black?.userId ?? null,
             blackGuestId: black?.guestId ?? null,
             whiteTime: times?.[0] ?? null,
@@ -61,7 +63,7 @@ export class GameRepository {
             status: status.state,
             winner: "winner" in status ? status.winner : null,
             drawReason: "reason" in status ? status.reason : null,
-            startedAt: record.startedAt ?? (black ? DateTime.now() : null),
+            startedAt: record.startedAt ?? (white && black ? DateTime.now() : null),
             endedAt: record.endedAt ?? (status.state === "ongoing" ? null : DateTime.now()),
         });
 

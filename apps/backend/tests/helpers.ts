@@ -1,6 +1,7 @@
 import User from "#models/user";
 import identityConfig from "#config/identity";
 import type { ApiClient } from "@japa/api-client";
+import type { SideChoice } from "@primechess/types";
 
 export interface Player {
     cookie: string;
@@ -32,8 +33,9 @@ export const createGame = async (
     client: ApiClient,
     timeControl: object | null = null,
     player: Player = white,
+    side: SideChoice = "white",
 ): Promise<string> => {
-    const response = await post(client, "/games/create", player, { variant: 0, timeControl });
+    const response = await post(client, "/games/create", player, { variant: 0, timeControl, side });
     return response.body().gameId;
 };
 

@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { GameClock } from "#services/game_clock";
 import logger from "@adonisjs/core/services/logger";
 import { Exception } from "@adonisjs/core/exceptions";
@@ -13,6 +14,7 @@ import {
     type Move,
     type OnlineGame,
     type PlayedMove,
+    type SideChoice,
     type TimeControl,
 } from "@primechess/types";
 
@@ -29,13 +31,20 @@ export class GameService {
         this.transport = transport;
     }
 
-    async create(identity: Identity, variant: ChessVariant, timeControl: TimeControl | null): Promise<OnlineGame> {
+    async create(
+        identity: Identity,
+        variant: ChessVariant,
+        timeControl: TimeControl | null,
+        side: SideChoice,
+    ): Promise<OnlineGame> {
+        const player = this.toPlayer(identity);
+        const playerIndex = this.pickPlayerIndex(side);
         const game: Game = {
             id: crypto.randomUUID(),
             variant,
             timeControl,
             chess: variant === ChessVariant.FischerRandom ? chess.fischerRandom() : chess.new(),
-            players: [this.toPlayer(identity)],
+            players: playerIndex === 0 ? [player, null] : [null, player],
             clock: timeControl ? new GameClock(timeControl, () => this.checkClock(game)) : null,
             drawOfferIndex: null,
             outcome: null,
@@ -47,7 +56,7 @@ export class GameService {
         this.games.set(game.id, game);
         await this.save(game);
 
-        return this.serialize(game, 0);
+        return this.serialize(game, playerIndex);
     }
 
     async join(gameId: string, identity: Identity): Promise<OnlineGame> {
@@ -55,14 +64,16 @@ export class GameService {
         const playerIndex = this.getPlayerIndex(game, identity);
 
         if (playerIndex !== -1) return this.serialize(game, playerIndex);
-        if (game.players.length >= 2) throw new Exception("Game is full", { status: 403 });
 
-        game.players.push(this.toPlayer(identity));
+        const freeIndex = game.players.indexOf(null);
+        if (freeIndex === -1) throw new Exception("Game is full", { status: 403 });
+
+        game.players[freeIndex] = this.toPlayer(identity);
         game.lastActivityAt = Date.now();
         this.transport.broadcast(game.id, { event: "player-joined", session: this.getSession(game) });
         await this.save(game);
 
-        return this.serialize(game, 1);
+        return this.serialize(game, freeIndex);
     }
 
     async move(gameId: string, identity: Identity, { from, to, promotion }: Move): Promise<PlayedMove> {
@@ -147,7 +158,7 @@ export class GameService {
         const playerIndex = this.getPlayerIndex(game, identity);
 
         if (playerIndex === -1) throw new Exception("Not a player of this game", { status: 403 });
-        if (game.players.length < 2) throw new Exception("Game has not started", { status: 409 });
+        if (!this.hasStarted(game)) throw new Exception("Game has not started", { status: 409 });
 
         await this.checkClock(game);
         if (this.isOver(game)) throw new Exception("Game is over", { status: 409 });
@@ -194,7 +205,7 @@ export class GameService {
     }
 
     private save(game: Game): Promise<void> {
-        if (game.players.every((player) => player.userId === null)) return Promise.resolve();
+        if (game.players.every((player) => !player?.userId)) return Promise.resolve();
 
         game.saving = game.saving
             .then(() => this.repository.save(game))
@@ -228,12 +239,22 @@ export class GameService {
         await this.save(game);
     }
 
+    private hasStarted(game: Game): boolean {
+        return !game.players.includes(null);
+    }
+
     private isOver(game: Game): boolean {
         return game.outcome !== null || game.chess.getStatus().state !== "ongoing";
     }
 
     private getColor(playerIndex: number): "w" | "b" {
         return playerIndex === 0 ? "w" : "b";
+    }
+
+    private pickPlayerIndex(side: SideChoice): number {
+        if (side === "random") return randomInt(2);
+
+        return side === "white" ? 0 : 1;
     }
 
     private toPlayer({ userId, guestId, username }: Identity): Identity {
@@ -243,8 +264,9 @@ export class GameService {
     private getPlayerIndex(game: Game, { userId, guestId }: Identity): number {
         return game.players.findIndex(
             (player) =>
-                (player.userId !== null && player.userId === userId) ||
-                (player.guestId !== null && player.guestId === guestId),
+                player !== null &&
+                ((player.userId !== null && player.userId === userId) ||
+                    (player.guestId !== null && player.guestId === guestId)),
         );
     }
 
@@ -270,8 +292,8 @@ export class GameService {
 
     private getSession(game: Game): GameSession {
         return {
-            hasStarted: game.players.length === 2,
-            players: game.players.map(({ username }) => ({ username })),
+            hasStarted: this.hasStarted(game),
+            players: game.players.map((player) => player && { username: player.username }),
             drawOfferIndex: game.drawOfferIndex,
             outcome: game.outcome,
             clock: game.clock?.getState() ?? null,

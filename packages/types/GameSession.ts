@@ -14,7 +14,7 @@ export type SessionPlayer = {
 
 export type GameSession = {
     hasStarted: boolean;
-    players: SessionPlayer[];
+    players: (SessionPlayer | null)[];
     drawOfferIndex: number | null;
     outcome: GameOutcome | null;
     clock: ClockState | null;

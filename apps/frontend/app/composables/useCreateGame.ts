@@ -1,4 +1,4 @@
-import type { ChessVariant, TimeControl } from "@primechess/types";
+import type { ChessVariant, SideChoice, TimeControl } from "@primechess/types";
 import { ApiService } from "~/services/ApiService";
 import { RealtimeService } from "~/services/RealtimeService";
 
@@ -16,12 +16,16 @@ export function useCreateGame() {
         await navigateTo("/local");
     }
 
-    async function createOnlineGame(variant: ChessVariant, timeControl: TimeControl | null = null): Promise<void> {
+    async function createOnlineGame(
+        variant: ChessVariant,
+        timeControl: TimeControl | null,
+        side: SideChoice,
+    ): Promise<void> {
         isLoading.value = true;
         hasError.value = false;
 
         try {
-            const { gameId } = await ApiService.createGame(variant, timeControl);
+            const { gameId } = await ApiService.createGame(variant, timeControl, side);
             const stopListening = await RealtimeService.subscribe(
                 gameId,
                 (data) => {
