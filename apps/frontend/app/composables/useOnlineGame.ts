@@ -17,6 +17,13 @@ export function useOnlineGame(gameId: string) {
     const playerNames = computed<(string | null)[]>(
         () => session.value?.players.map((player) => player && (player.username ?? "Guest")) ?? [],
     );
+    const playerRatings = computed<(number | null)[]>(
+        () => session.value?.players.map((player) => player?.rating ?? null) ?? [],
+    );
+    const ratingChanges = computed<(number | null)[]>(
+        () => session.value?.players.map((player) => player?.ratingChange ?? null) ?? [],
+    );
+    const isRated = computed<boolean>(() => session.value?.isRated === true);
     const isWaiting = computed<boolean>(() => session.value?.hasStarted === false);
     const isPlaying = computed<boolean>(
         () => session.value?.hasStarted === true && core.status.value.state === "ongoing",
@@ -151,6 +158,9 @@ export function useOnlineGame(gameId: string) {
         playerIndex,
         clock,
         playerNames,
+        playerRatings,
+        ratingChanges,
+        isRated,
         isMissing,
         isWaiting,
         isPlaying,

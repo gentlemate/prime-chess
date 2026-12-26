@@ -2,6 +2,7 @@
 defineProps<{
     color: string;
     name: string;
+    rating: number | null;
     time: number;
     severity: string;
     isActive: boolean;
@@ -15,6 +16,7 @@ defineProps<{
             <img :src="getPieceImage(color, 'k')" alt="" />
         </span>
         <span class="truncate font-semibold text-white">{{ name }}</span>
+        <span v-if="rating !== null" class="text-surface-400 tabular-nums">{{ rating }}</span>
         <Tag v-if="isYou" severity="info">You</Tag>
         <Tag
             :severity="severity"

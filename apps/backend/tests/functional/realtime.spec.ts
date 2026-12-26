@@ -78,7 +78,7 @@ test.group("Realtime", () => {
     });
 
     test("find an opponent for two players", async ({ client, assert, cleanup }) => {
-        const request = { variant: 0, timeControl: { initial: 300, increment: 0 } };
+        const request = { variant: 0, timeControl: { initial: 300, increment: 0 }, isRated: false, ratingRange: null };
         const search = (socket: Socket, data: unknown): Promise<boolean> =>
             socket.timeout(2000).emitWithAck("matchmaking:search", data);
         const guests = await Promise.all([guestCookies(client), guestCookies(client), guestCookies(client)]);
@@ -90,6 +90,7 @@ test.group("Realtime", () => {
 
         assert.isFalse(await search(unknown, request));
         assert.isFalse(await search(sockets[0], { ...request, timeControl: null }));
+        assert.isFalse(await search(sockets[0], { ...request, isRated: true }));
         assert.isTrue(await search(sockets[2], request));
         sockets[2].disconnect();
         await listen(sockets[0], "unknown");
@@ -105,7 +106,7 @@ test.group("Realtime", () => {
     });
 
     test("join a game from the lobby", async ({ client, assert, cleanup }) => {
-        const request = { variant: 1, timeControl: { initial: 60, increment: 0 } };
+        const request = { variant: 1, timeControl: { initial: 60, increment: 0 }, isRated: false, ratingRange: null };
         const guests = await Promise.all([guestCookies(client), guestCookies(client)]);
         const [seeker, visitor] = guests.map(({ cookie }) => connect(cookie));
         const unknown = connect();
@@ -119,7 +120,7 @@ test.group("Realtime", () => {
         const updated = once(visitor as any, "lobby:update");
         await seeker.timeout(2000).emitWithAck("matchmaking:search", request);
         const [openGames] = (await updated) as [OpenGame[]];
-        assert.containsSubset(openGames, [{ ...request, username: null }]);
+        assert.containsSubset(openGames, [{ ...request, username: null, rating: null }]);
         assert.notEqual(openGames[0].id, seeker.id);
 
         assert.isNull(await join(visitor, "unknown"));

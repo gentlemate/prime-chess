@@ -1,7 +1,7 @@
 import { DateTime } from "luxon";
 import User from "#models/user";
 import type { StoredMove } from "../types/game.js";
-import type { ChessVariant } from "@primechess/types";
+import type { ChessVariant, SpeedCategory } from "@primechess/types";
 import { BaseModel, belongsTo, column } from "@adonisjs/lucid/orm";
 import type { BelongsTo } from "@adonisjs/lucid/types/relations";
 
@@ -55,6 +55,21 @@ export default class Game extends BaseModel {
 
     @column()
     declare drawReason: string | null;
+
+    @column()
+    declare ratingCategory: SpeedCategory | null;
+
+    @column()
+    declare whiteRating: number | null;
+
+    @column()
+    declare blackRating: number | null;
+
+    @column()
+    declare whiteRatingChange: number | null;
+
+    @column()
+    declare blackRatingChange: number | null;
 
     @column.dateTime({ autoCreate: true })
     declare createdAt: DateTime;

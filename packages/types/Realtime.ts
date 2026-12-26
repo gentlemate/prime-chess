@@ -6,6 +6,8 @@ import type { TimeControl } from "./TimeControl.js";
 export interface MatchRequest {
     variant: ChessVariant;
     timeControl: TimeControl;
+    isRated: boolean;
+    ratingRange: number | null;
 }
 
 export interface ServerEvents {

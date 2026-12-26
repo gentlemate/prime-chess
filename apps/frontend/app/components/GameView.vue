@@ -26,6 +26,7 @@ const sides = computed(() => {
     return [1 - front, front].map((index) => ({
         color: colors[index]!,
         name: props.game.playerNames?.[index] ?? (index === 0 ? "White" : "Black"),
+        rating: props.game.playerRatings?.[index] ?? null,
         time: clocks.value[index]?.time ?? 0,
         severity: clocks.value[index]?.severity ?? "success",
         isActive: !result.value && index === props.game.activePlayerIndex,
@@ -42,6 +43,10 @@ const pastMoveLabel = computed<string | null>(() => {
 
 const variantLabel = computed<string>(() =>
     store.game?.state.variant === ChessVariant.FischerRandom ? "Fischer random" : "Standard",
+);
+
+const ratingChange = computed<number | null>(() =>
+    props.playerIndex === undefined ? null : (props.game.ratingChanges?.[props.playerIndex] ?? null),
 );
 
 watch(
@@ -96,6 +101,7 @@ onBeforeUnmount(() => {
                         <Stopwatch />
                         {{ formatTimeControl(game.timeControl) }}
                     </Tag>
+                    <Tag v-if="game.isRated" severity="secondary">Rated</Tag>
                     <Tag v-if="game.isWaiting" severity="warn">
                         <span class="size-2 shrink-0 rounded-full bg-current motion-safe:animate-pulse"></span>
                         Waiting for your opponent
@@ -135,6 +141,12 @@ onBeforeUnmount(() => {
             <slot name="actions" :is-last-move="isLastMove" />
         </aside>
 
-        <GameResultDialog v-if="result" v-model:visible="isResultVisible" v-bind="result" :move-count="moveCount" />
+        <GameResultDialog
+            v-if="result"
+            v-model:visible="isResultVisible"
+            v-bind="result"
+            :move-count="moveCount"
+            :rating-change="ratingChange"
+        />
     </div>
 </template>

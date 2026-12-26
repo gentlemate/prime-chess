@@ -1,6 +1,6 @@
 import type { Chess } from "@primechess/chess-lib";
 import type { GameClock } from "#services/game_clock";
-import type { ChessVariant, GameOutcome, Move, TimeControl } from "@primechess/types";
+import type { ChessVariant, GameOutcome, Move, SpeedCategory, TimeControl } from "@primechess/types";
 
 export interface Identity {
     userId: number | null;
@@ -22,6 +22,9 @@ export interface Game {
     clock: GameClock | null;
     drawOfferIndex: number | null;
     outcome: GameOutcome | null;
+    ratingCategory: SpeedCategory | null;
+    ratings: (number | null)[];
+    ratingChanges: (number | null)[];
     moveTimes: (number | null)[];
     saving: Promise<void>;
     lastActivityAt: number;
@@ -37,4 +40,7 @@ export interface StoredGame {
     times: number[] | null;
     drawOfferIndex: number | null;
     outcome: GameOutcome | null;
+    ratingCategory: SpeedCategory | null;
+    ratings: (number | null)[];
+    ratingChanges: (number | null)[];
 }

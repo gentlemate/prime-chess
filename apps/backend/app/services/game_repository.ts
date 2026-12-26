@@ -1,10 +1,23 @@
 import vine from "@vinejs/vine";
 import { DateTime } from "luxon";
 import GameModel from "#models/game";
-import type { GameOutcome } from "@primechess/types";
+import db from "@adonisjs/lucid/services/db";
+import type { GameOutcome, SpeedCategory } from "@primechess/types";
+import type { RatingRepository, RatingUpdate } from "#services/rating_repository";
 import type { Game, Identity, StoredGame } from "../types/game.js";
+import type { TransactionClientContract } from "@adonisjs/lucid/types/database";
 
 export class GameRepository {
+    private ratings: RatingRepository;
+
+    constructor(ratings: RatingRepository) {
+        this.ratings = ratings;
+    }
+
+    findRating(userId: number, category: SpeedCategory): Promise<number> {
+        return this.ratings.findValue(userId, category);
+    }
+
     async find(gameId: string): Promise<StoredGame | null> {
         if (!vine.helpers.isUUID(gameId)) return null;
 
@@ -30,16 +43,24 @@ export class GameRepository {
             times: record.whiteTime === null || record.blackTime === null ? null : [record.whiteTime, record.blackTime],
             drawOfferIndex: record.drawOfferIndex,
             outcome: this.getOutcome(record),
+            ratingCategory: record.ratingCategory,
+            ratings: [record.whiteRating, record.blackRating],
+            ratingChanges: [record.whiteRatingChange, record.blackRatingChange],
         };
     }
 
-    async save(game: Game): Promise<void> {
+    async save(game: Game): Promise<RatingUpdate[] | null> {
+        return db.transaction((client) => this.saveWith(game, client));
+    }
+
+    private async saveWith(game: Game, client: TransactionClientContract): Promise<RatingUpdate[] | null> {
         const history = game.chess.getHistory();
         const status = game.outcome ?? game.chess.getStatus();
         const times = game.clock?.getState().times ?? null;
         const [white, black] = game.players;
 
-        const record = await GameModel.firstOrNew({ id: game.id });
+        const record = await GameModel.firstOrNew({ id: game.id }, {}, { client });
+        const isEnding = !record.endedAt && status.state !== "ongoing";
 
         record.merge({
             variant: game.variant,
@@ -63,11 +84,39 @@ export class GameRepository {
             status: status.state,
             winner: "winner" in status ? status.winner : null,
             drawReason: "reason" in status ? status.reason : null,
+            ratingCategory: game.ratingCategory,
+            whiteRating: record.whiteRating ?? game.ratings[0],
+            blackRating: record.blackRating ?? game.ratings[1],
             startedAt: record.startedAt ?? (white && black ? DateTime.now() : null),
             endedAt: record.endedAt ?? (status.state === "ongoing" ? null : DateTime.now()),
         });
 
+        const updates = isEnding ? await this.rate(game, record, client) : null;
+
+        if (updates) {
+            record.merge({
+                whiteRating: updates[0].value,
+                blackRating: updates[1].value,
+                whiteRatingChange: updates[0].change,
+                blackRatingChange: updates[1].change,
+            });
+        }
+
         await record.save();
+
+        return updates;
+    }
+
+    private async rate(
+        { ratingCategory }: Game,
+        { moves, winner, whiteUserId, blackUserId }: GameModel,
+        client: TransactionClientContract,
+    ): Promise<RatingUpdate[] | null> {
+        if (!ratingCategory || moves.length < 2 || whiteUserId === null || blackUserId === null) return null;
+
+        const whiteScore = winner === null ? 0.5 : winner === "w" ? 1 : 0;
+
+        return this.ratings.applyResult([whiteUserId, blackUserId], ratingCategory, whiteScore, client);
     }
 
     async deleteUnjoined(before: Date): Promise<void> {

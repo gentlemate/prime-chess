@@ -5,6 +5,7 @@ import type { Identity } from "../app/types/game.js";
 import logger from "@adonisjs/core/services/logger";
 import server from "@adonisjs/core/services/server";
 import { ServerResponse, type IncomingMessage } from "node:http";
+import { ChessVariant, type MatchRequest } from "@primechess/types";
 import { getGameRoom } from "#services/game_transport";
 import { matchRequestValidator } from "#validators/game";
 import IdentityMiddleware from "#middleware/identity_middleware";
@@ -24,7 +25,8 @@ const identify = async (message: IncomingMessage): Promise<Identity> => {
     return ctx.identity;
 };
 
-const canSearch = ({ userId, guestId }: Identity): boolean => userId !== null || guestId !== null;
+const canSearch = ({ userId, guestId }: Identity, { variant, isRated }: MatchRequest): boolean =>
+    isRated ? userId !== null && variant === ChessVariant.Standard : userId !== null || guestId !== null;
 
 realtime.use(async (socket, next) => {
     try {
@@ -83,7 +85,7 @@ realtime.on("connection", (socket) => {
         const { identity } = socket.data;
         const [error, request] = await matchRequestValidator.tryValidate(data);
 
-        if (error || !socket.connected || !canSearch(identity)) {
+        if (error || !socket.connected || !canSearch(identity, request)) {
             respond(false);
             return;
         }

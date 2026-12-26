@@ -8,7 +8,7 @@ import MicrochipAi from "@primeicons/vue/microchip-ai";
 import SlidersH from "@primeicons/vue/sliders-h";
 import Stopwatch from "@primeicons/vue/stopwatch";
 import Users from "@primeicons/vue/users";
-import { ChessVariant, type SideChoice, type TimeControl } from "@primechess/types";
+import { ChessVariant, getSpeedCategory, type SideChoice, type TimeControl } from "@primechess/types";
 import { gsap } from "gsap";
 
 definePageMeta({ title: "Create a game" });
@@ -17,6 +17,7 @@ type OpponentType = "local" | "friend" | "anybody" | "computer";
 
 const route = useRoute();
 const requestUrl = useRequestURL();
+const { account } = useAuth();
 const { isLoading, hasError, invitedGameId, createLocalGame, createOnlineGame, stopWaiting } = useCreateGame();
 const { isSearching, hasSearchError, search, stopSearching } = useMatchmaking();
 
@@ -74,16 +75,28 @@ const sides: { name: string; type: SideChoice }[] = [
     { name: "Black", type: "black" },
 ];
 
-const speeds: { category: string; timeControl: TimeControl }[] = [
-    { category: "Bullet", timeControl: { initial: 60, increment: 0 } },
-    { category: "Bullet", timeControl: { initial: 120, increment: 1 } },
-    { category: "Blitz", timeControl: { initial: 180, increment: 0 } },
-    { category: "Blitz", timeControl: { initial: 180, increment: 2 } },
-    { category: "Blitz", timeControl: { initial: 300, increment: 0 } },
-    { category: "Blitz", timeControl: { initial: 300, increment: 3 } },
-    { category: "Rapid", timeControl: { initial: 600, increment: 0 } },
-    { category: "Rapid", timeControl: { initial: 600, increment: 5 } },
-    { category: "Rapid", timeControl: { initial: 900, increment: 10 } },
+const modes: { name: string; isRated: boolean }[] = [
+    { name: "Rated", isRated: true },
+    { name: "Casual", isRated: false },
+];
+
+const ratingRanges: { name: string; range: number }[] = [
+    { name: "Any", range: 0 },
+    { name: "±100", range: 100 },
+    { name: "±200", range: 200 },
+    { name: "±400", range: 400 },
+];
+
+const speeds: TimeControl[] = [
+    { initial: 60, increment: 0 },
+    { initial: 120, increment: 1 },
+    { initial: 180, increment: 0 },
+    { initial: 180, increment: 2 },
+    { initial: 300, increment: 0 },
+    { initial: 300, increment: 3 },
+    { initial: 600, increment: 0 },
+    { initial: 600, increment: 5 },
+    { initial: 900, increment: 10 },
 ];
 
 const rings: string[] = ["inset-0", "inset-[12.5%]", "inset-1/4", "inset-[37.5%]"];
@@ -95,14 +108,16 @@ const opponentType = ref<OpponentType>(requestedOpponentType.value);
 const opponent = computed(() => opponents.find((option) => option.type === opponentType.value)!);
 const variant = ref(variants[0]!);
 const side = ref<SideChoice>("random");
+const wantsRated = ref<boolean>(true);
+const ratingRange = ref<number>(0);
 const speedType = ref<string>("unlimited");
 const customMinutes = ref<number>(30);
 const customIncrement = ref<number>(0);
 
 const allSpeedOptions = [
-    ...speeds.map(({ category, timeControl }) => {
-        const name: string = formatTimeControl(timeControl);
-        return { type: name, name, note: category, icon: null, class: "col-span-2" };
+    ...speeds.map((speed) => {
+        const name: string = formatTimeControl(speed);
+        return { type: name, name, note: getSpeedName(getSpeedCategory(speed)), icon: null, class: "col-span-2" };
     }),
     { type: "unlimited", name: "Unlimited", note: "No clock", icon: markRaw(Stopwatch), class: "col-span-3" },
     { type: "custom", name: "Custom", note: "Your own time", icon: markRaw(SlidersH), class: "col-span-3" },
@@ -119,9 +134,13 @@ const timeControl = computed<TimeControl | null>(() => {
         return { initial: customMinutes.value * 60, increment: customIncrement.value };
     }
 
-    return speeds.find((speed) => formatTimeControl(speed.timeControl) === speedType.value)?.timeControl ?? null;
+    return speeds.find((speed) => formatTimeControl(speed) === speedType.value) ?? null;
 });
 
+const canBeRated = computed<boolean>(
+    () => opponentType.value === "anybody" && account.value !== null && variant.value.type === ChessVariant.Standard,
+);
+const isRated = computed<boolean>(() => canBeRated.value && wantsRated.value);
 const isWaiting = computed<boolean>(() => invitedGameId.value !== null || isSearching.value);
 const inviteLink = computed<string>(() => `${requestUrl.origin}/games/${invitedGameId.value}`);
 const isCopied = ref<boolean>(false);
@@ -131,7 +150,12 @@ const createGame = async (): Promise<void> => {
     if (opponent.value.type === "friend") {
         await createOnlineGame(variant.value.type, timeControl.value, side.value);
     } else if (opponent.value.type === "anybody" && timeControl.value) {
-        await search({ variant: variant.value.type, timeControl: timeControl.value });
+        await search({
+            variant: variant.value.type,
+            timeControl: timeControl.value,
+            isRated: isRated.value,
+            ratingRange: isRated.value && ratingRange.value > 0 ? ratingRange.value : null,
+        });
     } else {
         await createLocalGame(variant.value.type, timeControl.value);
     }
@@ -249,6 +273,34 @@ useAnimations(ringsEl, () => {
                     />
                 </div>
 
+                <div v-if="canBeRated" class="flex flex-col gap-2">
+                    <span class="text-surface-400 text-sm">Mode</span>
+                    <SelectButton
+                        v-model="wantsRated"
+                        :options="modes"
+                        optionLabel="name"
+                        optionValue="isRated"
+                        :allowEmpty="false"
+                        :disabled="isWaiting"
+                        fluid
+                        aria-label="Mode"
+                    />
+                </div>
+
+                <div v-if="isRated" class="flex flex-col gap-2">
+                    <span class="text-surface-400 text-sm">Opponent rating</span>
+                    <SelectButton
+                        v-model="ratingRange"
+                        :options="ratingRanges"
+                        optionLabel="name"
+                        optionValue="range"
+                        :allowEmpty="false"
+                        :disabled="isWaiting"
+                        fluid
+                        aria-label="Opponent rating"
+                    />
+                </div>
+
                 <div class="flex flex-col gap-2">
                     <span class="text-surface-400 text-sm">Speed</span>
                     <div class="grid grid-cols-6 gap-2" role="radiogroup" aria-label="Speed">
@@ -360,6 +412,7 @@ useAnimations(ringsEl, () => {
                                 <Stopwatch />
                                 {{ formatTimeControl(timeControl) }}
                             </Tag>
+                            <Tag severity="secondary">{{ isRated ? "Rated" : "Casual" }}</Tag>
                         </div>
                         <p class="text-surface-300 flex items-center gap-2.5">
                             <span class="bg-primary-400 size-2 shrink-0 rounded-full motion-safe:animate-pulse"></span>
@@ -392,7 +445,19 @@ useAnimations(ringsEl, () => {
                                 <Stopwatch />
                                 {{ formatTimeControl(timeControl) }}
                             </Tag>
+                            <Tag v-if="opponentType === 'anybody'" severity="secondary">
+                                {{ isRated ? "Rated" : "Casual" }}
+                            </Tag>
                         </div>
+                        <p v-if="opponentType === 'anybody'" class="text-surface-400 text-sm text-balance">
+                            <template v-if="isRated">This game will change your rating.</template>
+                            <template v-else-if="canBeRated">This game will not change your rating.</template>
+                            <template v-else-if="account">Fischer random games are always casual.</template>
+                            <template v-else>
+                                <NuxtLink to="/login" class="text-primary-300 hover:underline">Log in</NuxtLink>
+                                to play rated games.
+                            </template>
+                        </p>
                     </template>
                 </div>
             </template>

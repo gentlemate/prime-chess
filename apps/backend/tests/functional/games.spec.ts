@@ -28,7 +28,7 @@ test.group("Games", () => {
 
         assert.equal(alone.body().playerIndex, 1);
         assert.isFalse(alone.body().session.hasStarted);
-        assert.deepEqual(alone.body().session.players, [null, { username: null }]);
+        assert.deepEqual(alone.body().session.players, [null, { username: null, rating: null, ratingChange: null }]);
         assert.equal(joined.body().playerIndex, 0);
         assert.isTrue(joined.body().session.hasStarted);
     });

@@ -6,10 +6,13 @@ import { setTimeout } from "node:timers/promises";
 import { GameService } from "#services/game_service";
 import testUtils from "@adonisjs/core/services/test_utils";
 import { GameRepository } from "#services/game_repository";
+import { RatingRepository } from "#services/rating_repository";
 import type { Identity } from "../../app/types/game.js";
 import { black, createGame, createUser, play, post, startGame, white } from "../helpers.js";
 
-const restart = () => new GameService(new GameRepository(), { broadcast: () => {} });
+const restart = () => new GameService(new GameRepository(new RatingRepository()), { broadcast: () => {} });
+
+const named = (username: string | null) => ({ username, rating: null, ratingChange: null });
 
 const guest: Identity = { userId: null, guestId: black.value, username: null };
 
@@ -31,7 +34,7 @@ test.group("Saved games", (group) => {
         await post(client, `/games/${gameId}/resign`, black);
 
         const game = await Game.findOrFail(gameId);
-        assert.deepEqual(joined.body().session.players, [{ username: "alice" }, { username: null }]);
+        assert.deepEqual(joined.body().session.players, [named("alice"), named(null)]);
         assert.equal(game.whiteUserId, user.id);
         assert.isNull(game.blackUserId);
         assert.deepEqual([game.status, game.winner], ["resignation", "w"]);
@@ -98,7 +101,7 @@ test.group("Saved games", (group) => {
 
         assert.lengthOf(first.state.moves, 2);
         assert.equal(second.playerIndex, 1);
-        assert.deepEqual(first.session.players, [{ username: "alice" }, { username: null }]);
+        assert.deepEqual(first.session.players, [named("alice"), named(null)]);
         assert.equal(first.session.clock!.runningIndex, 0);
         assert.isAbove(first.session.clock!.times[0], 179900);
         assert.equal(move.ply, 3);

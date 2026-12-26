@@ -6,6 +6,7 @@ defineProps<{
     reason: string;
     severity: "success" | "danger" | "info";
     moveCount: number;
+    ratingChange: number | null;
 }>();
 
 const gradients = {
@@ -36,6 +37,9 @@ const visible = defineModel<boolean>("visible", { required: true });
             <Confetti v-if="severity === 'success'" />
             <h2 class="text-4xl font-bold tracking-tighter text-white">{{ title }}</h2>
             <p class="text-surface-300">{{ reason }} in {{ moveCount }} {{ moveCount === 1 ? "move" : "moves" }}</p>
+            <Tag v-if="ratingChange !== null" :severity="ratingChange < 0 ? 'danger' : 'success'">
+                {{ formatRatingChange(ratingChange) }} rating
+            </Tag>
             <div class="mt-5 grid w-full grid-cols-2 gap-2">
                 <Button class="font-semibold!" @click="navigateTo('/play')">
                     <Bolt />

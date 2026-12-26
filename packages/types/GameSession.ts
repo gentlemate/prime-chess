@@ -10,10 +10,13 @@ export type ClockState = {
 
 export type SessionPlayer = {
     username: string | null;
+    rating: number | null;
+    ratingChange: number | null;
 };
 
 export type GameSession = {
     hasStarted: boolean;
+    isRated: boolean;
     players: (SessionPlayer | null)[];
     drawOfferIndex: number | null;
     outcome: GameOutcome | null;

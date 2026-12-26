@@ -8,6 +8,7 @@ import type { Game, Identity, StoredGame } from "../types/game.js";
 import { chess, type Chess, type HistoryEntry } from "@primechess/chess-lib";
 import {
     ChessVariant,
+    getSpeedCategory,
     type GameOutcome,
     type GameSession,
     type GameState,
@@ -49,11 +50,13 @@ export class GameService {
         opponents: [Identity, Identity],
         variant: ChessVariant,
         timeControl: TimeControl,
+        isRated: boolean,
     ): Promise<string> {
         const players = opponents.map((identity) => this.toPlayer(identity));
         if (this.pickPlayerIndex("random") === 1) players.reverse();
 
         const game = this.start(variant, timeControl, players);
+        if (isRated) await this.setRatings(game);
         await this.save(game);
 
         return game.id;
@@ -166,6 +169,15 @@ export class GameService {
         return { game, playerIndex };
     }
 
+    private async setRatings(game: Game): Promise<void> {
+        const category = getSpeedCategory(game.timeControl!);
+
+        game.ratingCategory = category;
+        game.ratings = await Promise.all(
+            game.players.map((player) => this.repository.findRating(player!.userId!, category)),
+        );
+    }
+
     private load(gameId: string): Promise<Game | null> {
         const loading =
             this.loadings.get(gameId) ??
@@ -209,6 +221,13 @@ export class GameService {
 
         game.saving = game.saving
             .then(() => this.repository.save(game))
+            .then((updates) => {
+                if (!updates) return;
+
+                game.ratings = updates.map(({ value }) => value);
+                game.ratingChanges = updates.map(({ change }) => change);
+                this.transport.broadcast(game.id, { event: "update", session: this.getSession(game) });
+            })
             .catch((error) => logger.error({ err: error, gameId: game.id }, "Failed to save the game"));
 
         return game.saving;
@@ -249,6 +268,9 @@ export class GameService {
             clock: timeControl ? new GameClock(timeControl, () => this.checkClock(game)) : null,
             drawOfferIndex: null,
             outcome: null,
+            ratingCategory: null,
+            ratings: [null, null],
+            ratingChanges: [null, null],
             moveTimes: [],
             saving: Promise.resolve(),
             lastActivityAt: Date.now(),
@@ -313,7 +335,15 @@ export class GameService {
     private getSession(game: Game): GameSession {
         return {
             hasStarted: this.hasStarted(game),
-            players: game.players.map((player) => player && { username: player.username }),
+            isRated: game.ratingCategory !== null,
+            players: game.players.map(
+                (player, index) =>
+                    player && {
+                        username: player.username,
+                        rating: game.ratings[index],
+                        ratingChange: game.ratingChanges[index],
+                    },
+            ),
             drawOfferIndex: game.drawOfferIndex,
             outcome: game.outcome,
             clock: game.clock?.getState() ?? null,

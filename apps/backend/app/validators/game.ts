@@ -19,6 +19,8 @@ export const matchRequestValidator = vine.compile(
     vine.object({
         variant: vine.enum(ChessVariant),
         timeControl: timeControl(),
+        isRated: vine.boolean({ strict: true }),
+        ratingRange: vine.number().withoutDecimals().range([50, 1000]).nullable(),
     }),
 );
 
