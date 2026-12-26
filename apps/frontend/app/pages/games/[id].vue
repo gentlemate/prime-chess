@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import Flag from "@primeicons/vue/flag";
 
-definePageMeta({ title: "Online game" });
+definePageMeta({ title: "Game" });
 
 const route = useRoute();
 const gameId: string = route.params.id as string;
@@ -11,7 +11,12 @@ const { confirmResign } = useLeaveGame();
 </script>
 
 <template>
-    <GameView :game="game" :player-index="game.playerIndex">
+    <NotFound
+        v-if="game.isMissing"
+        title="Game not found"
+        description="It does not exist, or it is no longer available."
+    />
+    <GameView v-else :game="game" :player-index="game.playerIndex">
         <template v-if="game.isPlaying" #actions>
             <Card
                 v-if="game.isDrawReceived"

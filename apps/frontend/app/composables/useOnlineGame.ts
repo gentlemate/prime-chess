@@ -12,6 +12,7 @@ export function useOnlineGame(gameId: string) {
     const playerIndex = ref<number | undefined>(undefined);
     const session = ref<GameSession | null>(null);
     const clock = ref<ReceivedClock | null>(null);
+    const isMissing = ref<boolean>(false);
 
     const playerNames = computed<(string | null)[]>(
         () => session.value?.players.map((player) => player && (player.username ?? "Guest")) ?? [],
@@ -48,6 +49,11 @@ export function useOnlineGame(gameId: string) {
             core.playerInFrontIndex.value = playerIndex.value ?? 0;
             document.addEventListener("visibilitychange", resync);
         } catch (error) {
+            if (error instanceof ApiError && error.status === 404) {
+                isMissing.value = true;
+                return;
+            }
+
             console.error("Failed to join game.", error);
             if (!isUnmounted) navigateTo("/");
         }
@@ -144,6 +150,7 @@ export function useOnlineGame(gameId: string) {
         playerIndex,
         clock,
         playerNames,
+        isMissing,
         isWaiting,
         isPlaying,
         isDrawOffered,

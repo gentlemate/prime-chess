@@ -49,7 +49,7 @@ const currentGame = computed(() => {
     return {
         id: game.id,
         isLocal: game.type === "local",
-        to: game.type === "local" ? "/local" : `/online/${game.id}`,
+        to: game.type === "local" ? "/games/local" : `/games/${game.id}`,
         type: game.type === "local" ? "Local game" : "Online game",
         moves: moveCount === 1 ? "1 move played" : `${moveCount} moves played`,
     };

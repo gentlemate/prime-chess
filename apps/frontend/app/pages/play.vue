@@ -114,7 +114,7 @@ const timeControl = computed<TimeControl | null>(() => {
 });
 
 const isWaiting = computed<boolean>(() => invitedGameId.value !== null);
-const inviteLink = computed<string>(() => `${requestUrl.origin}/online/${invitedGameId.value}`);
+const inviteLink = computed<string>(() => `${requestUrl.origin}/games/${invitedGameId.value}`);
 const isCopied = ref<boolean>(false);
 let copiedTimeout: ReturnType<typeof setTimeout> | undefined;
 

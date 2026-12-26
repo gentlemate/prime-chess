@@ -13,7 +13,7 @@ export function useCreateGame() {
 
     async function createLocalGame(variant: ChessVariant, timeControl: TimeControl | null = null): Promise<void> {
         store.storeGame("local", { variant, timeControl });
-        await navigateTo("/local");
+        await navigateTo("/games/local");
     }
 
     async function createOnlineGame(
@@ -59,7 +59,7 @@ export function useCreateGame() {
         if (invitedGameId.value !== gameId) return;
 
         stopWaiting();
-        if (!isUnmounted) await navigateTo(`/online/${gameId}`);
+        if (!isUnmounted) await navigateTo(`/games/${gameId}`);
     }
 
     async function checkInvitedGame(): Promise<void> {

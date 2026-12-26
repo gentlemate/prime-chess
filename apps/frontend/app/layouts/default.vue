@@ -26,7 +26,7 @@ const title = computed<string>(() => (route.meta.title as string | undefined) ??
 const liveGamePath = computed<string | null>(() => {
     if (!store.liveGame) return null;
 
-    return store.liveGame.type === "local" ? "/local" : `/online/${store.liveGame.id}`;
+    return store.liveGame.type === "local" ? "/games/local" : `/games/${store.liveGame.id}`;
 });
 
 const links = computed(() => {
