@@ -14,3 +14,4 @@ export type { PieceDTO as Piece } from "./dto/PieceDTO";
 export type { MoveDTO as Move } from "./dto/MoveDTO";
 export type { LegalMovesDTO as LegalMoves } from "./dto/LegalMovesDTO";
 export type { SquaresDTO as Squares } from "./dto/SquaresDTO";
+export type { MaterialDTO as Material } from "./dto/MaterialDTO";

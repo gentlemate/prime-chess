@@ -3,6 +3,7 @@ import { FischerRandomChess } from "../chess/FischerRandomChess";
 import { PlayerDTO } from "../dto/PlayerDTO";
 import { MoveDTO } from "../dto/MoveDTO";
 import { LegalMovesDTO } from "../dto/LegalMovesDTO";
+import { MaterialDTO } from "../dto/MaterialDTO";
 import { HistoryEntry } from "../types/HistoryEntry";
 import { GameStatus } from "../types/GameStatus";
 import { PromotionPiece } from "../types/PromotionPiece";
@@ -16,6 +17,7 @@ export interface IChess {
     getActivePlayerIndex(): number;
     getStatus(): GameStatus;
     hasMatingMaterial(color: string): boolean;
+    getMaterial(halfmoveIndex?: number): MaterialDTO;
     isLegalMove(from: string, to: string): boolean;
     tryMove(from: string, to: string, promotion?: PromotionPiece): MoveDTO | null;
     cancelLastMove(): MoveDTO | null;
@@ -31,6 +33,7 @@ function createPublicApi(chess: Chess): IChess {
         getActivePlayerIndex: () => chess.activePlayerIndex,
         getStatus: (): GameStatus => chess.getStatus(),
         hasMatingMaterial: (color: string): boolean => chess.hasMatingMaterial(color),
+        getMaterial: (halfmoveIndex?: number): MaterialDTO => chess.getMaterial(halfmoveIndex),
         isLegalMove: (from: string, to: string): boolean => chess.isLegalMove(from, to),
         tryMove: (from: string, to: string, promotion?: PromotionPiece): MoveDTO | null =>
             chess.tryMove(from, to, promotion),

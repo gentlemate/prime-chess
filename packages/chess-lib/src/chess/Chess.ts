@@ -1,5 +1,6 @@
 import { Directions } from "../coordinates/Directions";
 import { PieceName } from "../types/PieceName";
+import { PieceValues } from "../types/PieceValues";
 import { PlayerColor } from "../types/PlayerColor";
 import { LegalMoves } from "../types/LegalMoves";
 import { HistoryEntry } from "../types/HistoryEntry";
@@ -17,8 +18,12 @@ import { Chessboard } from "../board/Chessboard";
 import { PlayerDTO } from "../dto/PlayerDTO";
 import { MoveDTO } from "../dto/MoveDTO";
 import { LegalMovesDTO } from "../dto/LegalMovesDTO";
+import { MaterialDTO } from "../dto/MaterialDTO";
+import { PieceDTO } from "../dto/PieceDTO";
 
 export class Chess {
+    static CapturedPiecesOrder: string[] = ["p", "n", "b", "r", "q"];
+
     players: Player[];
     chessboard: Chessboard;
     activePlayerIndex: number = 0;
@@ -211,6 +216,35 @@ export class Chess {
         }
 
         return true;
+    }
+
+    getMaterial(halfmoveIndex: number = this.history.length - 1): MaterialDTO {
+        const index: number = Math.min(Math.max(halfmoveIndex, 0), this.history.length - 1);
+        const position: string = Fen.fromString(this.history[index].fen).position;
+        const points: Record<string, number> = { [PlayerColor.White]: 0, [PlayerColor.Black]: 0 };
+
+        for (const letter of position.replace(/[^a-z]/gi, "")) {
+            const name: string = letter.toLowerCase();
+            points[letter === name ? PlayerColor.Black : PlayerColor.White] += PieceValues[name as PieceName];
+        }
+
+        const capturedPieces: PieceDTO[] = this.history
+            .slice(1, index + 1)
+            .flatMap(({ move }) => move?.capturedPiece ?? [])
+            .sort((a, b) => Chess.CapturedPiecesOrder.indexOf(a.name) - Chess.CapturedPiecesOrder.indexOf(b.name));
+
+        return Object.fromEntries(
+            [PlayerColor.White, PlayerColor.Black].map((color) => {
+                const opponent: PlayerColor = color === PlayerColor.White ? PlayerColor.Black : PlayerColor.White;
+                return [
+                    color,
+                    {
+                        capturedPieces: capturedPieces.filter((piece) => piece.color === opponent),
+                        advantage: points[color] - points[opponent],
+                    },
+                ];
+            }),
+        );
     }
 
     storeHistoryEntry(move: MoveDTO, enPassantTarget: string | null): void {

@@ -82,6 +82,24 @@ It returns :
 const lastMove: Move | null = game.cancelLastMove();
 ```
 
+### Get the captured pieces and the material advantage
+
+```ts
+const material: Material = game.getMaterial();
+```
+
+`getMaterial` counts the material of each player.
+
+| Parameter       | Type     | Description                                                                |
+| --------------- | -------- | -------------------------------------------------------------------------- |
+| `halfmoveIndex` | `number` | The position to count, `0` being the initial one. Defaults to the last one |
+
+It returns, for the colors `w` and `b` :
+
+- `capturedPieces` : the opponent's pieces captured by the player, from the pawns to the queen
+
+- `advantage` : the points of the player minus those of the opponent, promoted pieces included
+
 ### Export the current position as a FEN record
 
 ```ts
@@ -121,6 +139,7 @@ interface Chess {
     getActivePlayerIndex(): number;
     getStatus(): GameStatus;
     hasMatingMaterial(color: string): boolean;
+    getMaterial(halfmoveIndex?: number): Material;
     isLegalMove(from: string, to: string): boolean;
     tryMove(from: string, to: string, promotion?: PromotionPiece): Move | null;
     cancelLastMove(): Move | null;
