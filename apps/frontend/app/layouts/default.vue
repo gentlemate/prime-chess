@@ -30,26 +30,16 @@ const liveGamePath = computed<string | null>(() => {
     return store.liveGame.type === "local" ? "/games/local" : `/games/${store.liveGame.id}`;
 });
 
-const links = computed(() => {
-    const items = [
-        { label: "Home", to: "/", icon: markRaw(Home), isLive: false },
-        { label: "Create a game", to: "/play", icon: markRaw(Bolt), isLive: false },
-    ];
+const canResume = computed<boolean>(() => liveGamePath.value !== null && route.path !== liveGamePath.value);
 
-    if (account.value) {
-        items.push({
-            label: "Profile",
-            to: `/profile/${account.value.username}`,
-            icon: markRaw(User),
-            isLive: false,
-        });
-    }
+const homeLinks = [{ label: "Home", to: "/", icon: markRaw(Home), isLive: false }];
 
-    items.push({ label: "Rankings", to: "/rankings", icon: markRaw(Trophy), isLive: false });
+const playLinks = computed(() => {
+    const items = [{ label: "New game", to: "/play", icon: markRaw(Bolt), isLive: false }];
 
     if (liveGamePath.value) {
         items.push({
-            label: "Live game",
+            label: "Resume game",
             to: liveGamePath.value,
             icon: markRaw(PlayCircle),
             isLive: true,
@@ -58,6 +48,27 @@ const links = computed(() => {
 
     return items;
 });
+
+const playerLinks = computed(() => {
+    const items = [{ label: "Rankings", to: "/rankings", icon: markRaw(Trophy), isLive: false }];
+
+    if (account.value) {
+        items.unshift({
+            label: "Profile",
+            to: `/profile/${account.value.username}`,
+            icon: markRaw(User),
+            isLive: false,
+        });
+    }
+
+    return items;
+});
+
+const linkGroups = computed(() => [
+    { label: null, links: homeLinks },
+    { label: "Play", links: playLinks.value },
+    { label: "Players", links: playerLinks.value },
+]);
 
 const updateCompact = (): void => {
     isCompact.value = compactQuery?.matches ?? false;
@@ -111,11 +122,11 @@ watch(
                         </NuxtLink>
                     </SidebarHeader>
                     <SidebarContent>
-                        <SidebarGroup>
-                            <SidebarGroupLabel>Chess</SidebarGroupLabel>
+                        <SidebarGroup v-for="group in linkGroups" :key="group.label ?? 'home'">
+                            <SidebarGroupLabel v-if="group.label">{{ group.label }}</SidebarGroupLabel>
                             <SidebarGroupContent>
                                 <SidebarMenu>
-                                    <SidebarMenuItem v-for="link in links" :key="link.to">
+                                    <SidebarMenuItem v-for="link in group.links" :key="link.to">
                                         <SidebarMenuButton
                                             :as="NuxtLink"
                                             :to="link.to"
@@ -205,17 +216,23 @@ watch(
                 </SidebarTrigger>
                 <span class="flex-1 font-semibold text-white">{{ title }}</span>
                 <Button
-                    v-if="liveGamePath && route.path !== liveGamePath"
+                    v-if="canResume"
                     severity="secondary"
                     variant="outlined"
                     size="small"
                     class="font-semibold!"
-                    @click="navigateTo(liveGamePath)"
+                    @click="navigateTo(liveGamePath!)"
                 >
                     <span class="bg-primary-400 size-2 shrink-0 rounded-full motion-safe:animate-pulse"></span>
-                    Live game
+                    Resume game
                 </Button>
-                <Button v-if="route.path !== '/play'" size="small" class="font-semibold!" @click="navigateTo('/play')">
+                <Button
+                    v-if="route.path !== '/play'"
+                    size="small"
+                    class="font-semibold!"
+                    :class="{ 'max-sm:hidden!': canResume }"
+                    @click="navigateTo('/play')"
+                >
                     <Bolt />
                     Play now
                 </Button>

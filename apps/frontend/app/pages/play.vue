@@ -11,7 +11,7 @@ import Users from "@primeicons/vue/users";
 import { ChessVariant, getSpeedCategory, type SideChoice, type TimeControl } from "@primechess/types";
 import { gsap } from "gsap";
 
-definePageMeta({ title: "Create a game" });
+definePageMeta({ title: "New game" });
 
 type OpponentType = "local" | "friend" | "anybody" | "computer";
 
