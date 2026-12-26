@@ -33,4 +33,12 @@ export default class GamesController {
     async declineDraw({ params, identity }: HttpContext) {
         return games.declineDraw(params.id, identity);
     }
+
+    async offerRematch({ params, identity }: HttpContext) {
+        return games.offerRematch(params.id, identity);
+    }
+
+    async declineRematch({ params, identity }: HttpContext) {
+        return games.declineRematch(params.id, identity);
+    }
 }

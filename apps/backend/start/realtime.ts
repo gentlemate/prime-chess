@@ -6,7 +6,7 @@ import logger from "@adonisjs/core/services/logger";
 import server from "@adonisjs/core/services/server";
 import { ServerResponse, type IncomingMessage } from "node:http";
 import { ChessVariant, type MatchRequest } from "@primechess/types";
-import { getGameRoom, getSpectatorsRoom } from "#services/game_transport";
+import { getGameRoom, getPlayersRoom, getSpectatorsRoom } from "#services/game_transport";
 import { matchRequestValidator } from "#validators/game";
 import IdentityMiddleware from "#middleware/identity_middleware";
 import InitializeAuthMiddleware from "@adonisjs/auth/initialize_auth_middleware";
@@ -38,6 +38,7 @@ realtime.use(async (socket, next) => {
     }
 });
 
+const playersPrefix = getPlayersRoom("");
 const spectatorsPrefix = getSpectatorsRoom("");
 
 const countSpectators = (gameId: string): number =>
@@ -64,9 +65,10 @@ realtime.on("connection", (socket) => {
             const role = await games.getRole(gameId, socket.data.identity);
 
             if (role) {
-                await socket.join(
-                    role === "player" ? getGameRoom(gameId) : [getGameRoom(gameId), getSpectatorsRoom(gameId)],
-                );
+                await socket.join([
+                    getGameRoom(gameId),
+                    role === "player" ? getPlayersRoom(gameId) : getSpectatorsRoom(gameId),
+                ]);
                 socket.emit("game:event", gameId, { event: "spectators", count: countSpectators(gameId) });
             }
 
@@ -80,7 +82,10 @@ realtime.on("connection", (socket) => {
     socket.on("game:leave", async (gameId) => {
         if (typeof gameId !== "string") return;
 
-        await Promise.all([getGameRoom, getSpectatorsRoom].map((getRoom) => socket.leave(getRoom(gameId))));
+        games.withdrawRematch(gameId, socket.data.identity);
+        await Promise.all(
+            [getGameRoom, getPlayersRoom, getSpectatorsRoom].map((getRoom) => socket.leave(getRoom(gameId))),
+        );
     });
 
     socket.on("lobby:listen", async (respond) => {
@@ -140,6 +145,11 @@ realtime.on("connection", (socket) => {
     });
 
     socket.on("matchmaking:cancel", () => matchmaking.cancel(socket.id));
+    socket.on("disconnecting", () => {
+        [...socket.rooms]
+            .filter((room) => room.startsWith(playersPrefix))
+            .forEach((room) => games.withdrawRematch(room.slice(playersPrefix.length), socket.data.identity));
+    });
     socket.on("disconnect", () => matchmaking.cancel(socket.id));
 });
 

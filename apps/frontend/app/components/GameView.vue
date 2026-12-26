@@ -149,6 +149,8 @@ onBeforeUnmount(() => {
             v-bind="result"
             :move-count="moveCount"
             :rating-change="ratingChange"
-        />
+        >
+            <template v-if="$slots.rematch" #actions><slot name="rematch" /></template>
+        </GameResultDialog>
     </div>
 </template>

@@ -139,6 +139,25 @@ test.group("Realtime", () => {
         assert.deepEqual(counts, [1, 0]);
     });
 
+    test("withdraw the rematch offer of a player who leaves", async ({ client, assert, cleanup }) => {
+        const { gameId, cookie } = await guestCookies(client);
+        await post(client, `/games/${gameId}/join`, black);
+        const socket = connect(cookie);
+        cleanup(() => {
+            socket.disconnect();
+        });
+        await listen(socket, gameId);
+        await post(client, `/games/${gameId}/resign`, black);
+        await client.post(`/games/${gameId}/rematch`).header("cookie", cookie);
+        const offered = await post(client, `/games/${gameId}/join`, black);
+        socket.emit("game:leave", gameId);
+        await listen(socket, "unknown");
+        const withdrawn = await post(client, `/games/${gameId}/join`, black);
+
+        assert.equal(offered.body().session.rematchOfferIndex, 0);
+        assert.isNull(withdrawn.body().session.rematchOfferIndex);
+    });
+
     test("join a game from the lobby", async ({ client, assert, cleanup }) => {
         const request = { variant: 1, timeControl: { initial: 60, increment: 0 }, isRated: false, ratingRange: null };
         const guests = await Promise.all([guestCookies(client), guestCookies(client)]);

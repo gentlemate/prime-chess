@@ -46,5 +46,11 @@ const { confirmResign } = useLeaveGame();
             </div>
             <ConfirmModal />
         </template>
+        <template v-else-if="game.canRematch" #actions>
+            <GameRematch :game="game" />
+        </template>
+        <template v-if="game.canRematch" #rematch>
+            <GameRematch :game="game" />
+        </template>
     </GameView>
 </template>

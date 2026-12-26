@@ -19,6 +19,8 @@ export type GameSession = {
     isRated: boolean;
     players: (SessionPlayer | null)[];
     drawOfferIndex: number | null;
+    rematchOfferIndex: number | null;
+    rematchGameId: string | null;
     outcome: GameOutcome | null;
     clock: ClockState | null;
 };

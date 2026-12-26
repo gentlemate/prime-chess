@@ -41,6 +41,17 @@ export function useOnlineGame(gameId: string) {
         () => session.value !== null && session.value.drawOfferIndex !== null && !isDrawOffered.value,
     );
 
+    const rematchGameId = computed<string | null>(() => session.value?.rematchGameId ?? null);
+    const canRematch = computed<boolean>(
+        () => rematchGameId.value !== null || (isPlayer.value && core.status.value.state !== "ongoing"),
+    );
+    const isRematchOffered = computed<boolean>(
+        () => isPlayer.value && session.value?.rematchOfferIndex === playerIndex.value,
+    );
+    const isRematchReceived = computed<boolean>(
+        () => isPlayer.value && session.value?.rematchOfferIndex === 1 - playerIndex.value!,
+    );
+
     let hasLoaded = false;
     let isLoaded = false;
     let isUnmounted = false;
@@ -128,10 +139,12 @@ export function useOnlineGame(gameId: string) {
     }
 
     function applySession(data: GameSession): void {
+        const isRematchStarting: boolean = session.value?.rematchGameId === null && data.rematchGameId !== null;
         session.value = data;
         clock.value = data.clock ? { ...data.clock, receivedAt: Date.now() } : null;
         core.outcome.value = data.outcome;
         if (data.outcome && isPlayer.value) store.storeOutcome(data.outcome);
+        if (isRematchStarting && isPlayer.value) navigateTo(`/games/${data.rematchGameId}`);
     }
 
     function applyEvent(data: GameEvent): void {
@@ -177,6 +190,10 @@ export function useOnlineGame(gameId: string) {
         isPlaying,
         isSpectating,
         spectatorCount,
+        canRematch,
+        rematchGameId,
+        isRematchOffered,
+        isRematchReceived,
         isDrawOffered,
         isDrawReceived,
         canMove,
@@ -185,5 +202,7 @@ export function useOnlineGame(gameId: string) {
         resign: () => act(ApiService.resign(gameId)),
         offerDraw: () => act(ApiService.offerDraw(gameId)),
         declineDraw: () => act(ApiService.declineDraw(gameId)),
+        offerRematch: () => act(ApiService.offerRematch(gameId)),
+        declineRematch: () => act(ApiService.declineRematch(gameId)),
     };
 }

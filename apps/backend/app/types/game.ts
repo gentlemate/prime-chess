@@ -21,6 +21,8 @@ export interface Game {
     players: (Identity | null)[];
     clock: GameClock | null;
     drawOfferIndex: number | null;
+    rematchOfferIndex: number | null;
+    rematchGameId: string | null;
     outcome: GameOutcome | null;
     isPublic: boolean;
     ratingCategory: SpeedCategory | null;

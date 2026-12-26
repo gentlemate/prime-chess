@@ -70,4 +70,12 @@ export class ApiService {
     static async declineDraw(gameId: string): Promise<void> {
         await this.request("POST", `/games/${gameId}/draw/decline`);
     }
+
+    static async offerRematch(gameId: string): Promise<void> {
+        await this.request("POST", `/games/${gameId}/rematch`);
+    }
+
+    static async declineRematch(gameId: string): Promise<void> {
+        await this.request("POST", `/games/${gameId}/rematch/decline`);
+    }
 }

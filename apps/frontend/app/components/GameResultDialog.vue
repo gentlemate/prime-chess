@@ -41,7 +41,13 @@ const visible = defineModel<boolean>("visible", { required: true });
                 {{ formatRatingChange(ratingChange) }} rating
             </Tag>
             <div class="mt-5 grid w-full grid-cols-2 gap-2">
-                <Button class="font-semibold!" @click="navigateTo('/play')">
+                <div v-if="$slots.actions" class="col-span-2"><slot name="actions" /></div>
+                <Button
+                    class="font-semibold!"
+                    :severity="$slots.actions ? 'secondary' : undefined"
+                    :variant="$slots.actions ? 'outlined' : undefined"
+                    @click="navigateTo('/play')"
+                >
                     <Bolt />
                     New game
                 </Button>

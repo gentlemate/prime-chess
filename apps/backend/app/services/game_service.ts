@@ -145,6 +145,45 @@ export class GameService {
         return this.getSession(game);
     }
 
+    async offerRematch(gameId: string, identity: Identity): Promise<GameSession> {
+        const { game, playerIndex } = await this.findFinishedGame(gameId, identity);
+        if (game.rematchGameId !== null) return this.getSession(game);
+
+        if (game.rematchOfferIndex === 1 - playerIndex) {
+            const rematch = this.start(game.variant, game.timeControl, [...game.players].reverse(), game.isPublic);
+            game.rematchOfferIndex = null;
+            game.rematchGameId = rematch.id;
+            if (game.ratingCategory !== null) await this.setRatings(rematch);
+            await this.save(rematch);
+        } else {
+            game.rematchOfferIndex = playerIndex;
+        }
+
+        this.broadcast(game, { event: "update", session: this.getSession(game) });
+
+        return this.getSession(game);
+    }
+
+    async declineRematch(gameId: string, identity: Identity): Promise<GameSession> {
+        const { game } = await this.findFinishedGame(gameId, identity);
+
+        if (game.rematchOfferIndex !== null) {
+            game.rematchOfferIndex = null;
+            this.broadcast(game, { event: "update", session: this.getSession(game) });
+        }
+
+        return this.getSession(game);
+    }
+
+    withdrawRematch(gameId: string, identity: Identity): void {
+        const game = this.games.get(gameId);
+        if (!game || game.rematchOfferIndex === null) return;
+        if (game.rematchOfferIndex !== this.getPlayerIndex(game, identity)) return;
+
+        game.rematchOfferIndex = null;
+        this.broadcast(game, { event: "update", session: this.getSession(game) });
+    }
+
     async getRole(gameId: string, identity: Identity): Promise<"player" | "spectator" | null> {
         const game = this.games.get(gameId) ?? (await this.load(gameId));
         if (!game) return null;
@@ -206,6 +245,16 @@ export class GameService {
         return { game, playerIndex };
     }
 
+    private async findFinishedGame(gameId: string, identity: Identity): Promise<{ game: Game; playerIndex: number }> {
+        const game = await this.find(gameId);
+        const playerIndex = this.getPlayerIndex(game, identity);
+
+        if (playerIndex === -1) throw new Exception("Not a player of this game", { status: 403 });
+        if (!this.isOver(game)) throw new Exception("Game is not over", { status: 409 });
+
+        return { game, playerIndex };
+    }
+
     private broadcast(game: Game, event: GameEvent): void {
         this.transport.broadcast(game.id, event);
         if (game.isPublic) this.onPublicChange();
@@ -251,6 +300,8 @@ export class GameService {
             clock: storedGame.timeControl
                 ? new GameClock(storedGame.timeControl, () => this.checkClock(game), times)
                 : null,
+            rematchOfferIndex: null,
+            rematchGameId: null,
             moveTimes: moves.map(({ time }) => time),
             saving: Promise.resolve(),
             lastActivityAt: Date.now(),
@@ -318,6 +369,8 @@ export class GameService {
             players,
             clock: timeControl ? new GameClock(timeControl, () => this.checkClock(game)) : null,
             drawOfferIndex: null,
+            rematchOfferIndex: null,
+            rematchGameId: null,
             outcome: null,
             isPublic,
             ratingCategory: null,
@@ -402,6 +455,8 @@ export class GameService {
                     },
             ),
             drawOfferIndex: game.drawOfferIndex,
+            rematchOfferIndex: game.rematchOfferIndex,
+            rematchGameId: game.rematchGameId,
             outcome: game.outcome,
             clock: game.clock?.getState() ?? null,
         };

@@ -30,3 +30,5 @@ router.post("/games/:id/move", [GamesController, "move"]);
 router.post("/games/:id/resign", [GamesController, "resign"]);
 router.post("/games/:id/draw", [GamesController, "offerDraw"]);
 router.post("/games/:id/draw/decline", [GamesController, "declineDraw"]);
+router.post("/games/:id/rematch", [GamesController, "offerRematch"]);
+router.post("/games/:id/rematch/decline", [GamesController, "declineRematch"]);
