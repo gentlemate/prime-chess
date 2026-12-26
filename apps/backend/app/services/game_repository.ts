@@ -33,6 +33,7 @@ export class GameRepository {
                 outcome: this.getOutcome(record),
             },
             moveTimes: record.moves.map(({ time }) => time),
+            finalTimes: this.getTimes(record),
             endedAt: record.endedAt.toISO()!,
         };
     }
@@ -55,7 +56,7 @@ export class GameRepository {
             players: record.startedAt
                 ? players
                 : players.map((player) => (player.userId === null && player.guestId === null ? null : player)),
-            times: record.whiteTime === null || record.blackTime === null ? null : [record.whiteTime, record.blackTime],
+            times: this.getTimes(record),
             drawOfferIndex: record.drawOfferIndex,
             outcome: this.getOutcome(record),
             isPublic: record.isPublic,
@@ -144,6 +145,10 @@ export class GameRepository {
 
     private getTimeControl({ initialTime, increment }: GameModel): TimeControl | null {
         return initialTime === null ? null : { initial: initialTime, increment: increment ?? 0 };
+    }
+
+    private getTimes({ whiteTime, blackTime }: GameModel): number[] | null {
+        return whiteTime === null || blackTime === null ? null : [whiteTime, blackTime];
     }
 
     async deleteUnjoined(before: Date): Promise<void> {

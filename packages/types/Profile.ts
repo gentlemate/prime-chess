@@ -38,6 +38,7 @@ export interface SavedGame {
     players: SessionPlayer[];
     state: GameState;
     moveTimes: (number | null)[];
+    finalTimes: number[] | null;
     endedAt: string;
 }
 

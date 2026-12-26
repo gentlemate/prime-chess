@@ -2,8 +2,10 @@ import Game from "#models/game";
 import games from "#services/games";
 import { test } from "@japa/runner";
 import Rating from "#models/rating";
+import { setTimeout } from "node:timers/promises";
 import type User from "#models/user";
 import testUtils from "@adonisjs/core/services/test_utils";
+import type { TimeControl } from "@primechess/types";
 import type { Identity } from "../../app/types/game.js";
 import { black, createUser, play, startGame, stranger } from "../helpers.js";
 
@@ -11,9 +13,9 @@ const identify = ({ id, username }: User): Identity => ({ userId: id, guestId: n
 
 const blitz = { initial: 300, increment: 0 };
 
-const startMatch = async (first: User, second: User, isRated: boolean = true) => {
+const startMatch = async (first: User, second: User, isRated: boolean = true, timeControl: TimeControl = blitz) => {
     const players = [identify(first), identify(second)] as [Identity, Identity];
-    const gameId = await games.createMatch(players, 0, blitz, isRated);
+    const gameId = await games.createMatch(players, 0, timeControl, isRated);
     const { playerIndex } = await games.join(gameId, players[0]);
 
     return { gameId, sides: playerIndex === 0 ? players : [...players].reverse() };
@@ -85,6 +87,20 @@ test.group("Players", (group) => {
         assert.lengthOf(finished.body().moveTimes, 4);
         assert.equal(finished.body().players[0].username, "alice");
         assert.notProperty(finished.body().players[1], "guestId");
+    });
+
+    test("keep the final times of a game lost on time", async ({ client, assert }) => {
+        const { user: alice } = await createUser("alice");
+        const { user: bob } = await createUser("bob");
+        const { gameId, sides } = await startMatch(alice, bob, false, { initial: 1, increment: 0 });
+        await playMoves(gameId, sides, ["e2e4", "e7e5"]);
+        await setTimeout(1200);
+        const response = await client.get(`/games/${gameId}`);
+        const { state, moveTimes, finalTimes } = response.body();
+
+        assert.deepEqual(state.outcome, { state: "timeout", winner: "b" });
+        assert.equal(moveTimes[0], 1000);
+        assert.deepEqual(finalTimes, [0, moveTimes[1]]);
     });
 
     test("update the ratings once when a rated game ends", async ({ client, assert }) => {

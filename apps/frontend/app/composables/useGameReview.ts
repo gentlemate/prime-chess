@@ -1,7 +1,7 @@
 import type { SavedGame } from "@primechess/types";
 import type { ReceivedClock } from "~/types/ChessGame";
 
-export function useGameReview({ players, state, moveTimes }: SavedGame) {
+export function useGameReview({ players, state, moveTimes, finalTimes }: SavedGame) {
     const { account } = useAuth();
     const core = useGameCore(state);
 
@@ -12,6 +12,9 @@ export function useGameReview({ players, state, moveTimes }: SavedGame) {
 
     const clock = computed<ReceivedClock | null>(() => {
         if (!state.timeControl) return null;
+        if (finalTimes && core.activeHalfmoveIndex.value === moveTimes.length) {
+            return { times: finalTimes, runningIndex: null, receivedAt: 0 };
+        }
 
         const initialTime: number = state.timeControl.initial * 1000;
         const times: number[] = [initialTime, initialTime];
