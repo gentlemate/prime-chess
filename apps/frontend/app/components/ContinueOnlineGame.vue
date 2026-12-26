@@ -20,7 +20,7 @@ const result = computed(() => getGameResult(game.status, game.playerIndex));
 const title = computed<string>(() => {
     if (result.value) return `${result.value.title} against ${opponentName.value}`;
 
-    return opponentName.value ? `You vs ${opponentName.value}` : "Your game";
+    return getGameTitle(game.playerNames, game.playerIndex, game.timeControl) ?? "Your game";
 });
 
 const text = computed<string>(() => {

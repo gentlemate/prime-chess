@@ -7,6 +7,8 @@ const props = defineProps<{
 
 const game = reactive(useOnlineGame(props.gameId));
 const { confirmResign } = useLeaveGame();
+
+useGameTitle(game);
 </script>
 
 <template>

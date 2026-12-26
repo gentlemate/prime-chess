@@ -5,7 +5,6 @@ import Copy from "@primeicons/vue/copy";
 import Desktop from "@primeicons/vue/desktop";
 import FaceSmile from "@primeicons/vue/face-smile";
 import MicrochipAi from "@primeicons/vue/microchip-ai";
-import SlidersH from "@primeicons/vue/sliders-h";
 import Stopwatch from "@primeicons/vue/stopwatch";
 import Users from "@primeicons/vue/users";
 import { ChessVariant, getSpeedCategory, type SideChoice, type TimeControl } from "@primechess/types";
@@ -97,6 +96,9 @@ const speeds: TimeControl[] = [
     { initial: 600, increment: 0 },
     { initial: 600, increment: 5 },
     { initial: 900, increment: 10 },
+    { initial: 1800, increment: 0 },
+    { initial: 2700, increment: 30 },
+    { initial: 3600, increment: 30 },
 ];
 
 const rings: string[] = ["inset-0", "inset-[12.5%]", "inset-1/4", "inset-[37.5%]"];
@@ -111,16 +113,16 @@ const side = ref<SideChoice>("random");
 const wantsRated = ref<boolean>(true);
 const ratingRange = ref<number>(0);
 const speedType = ref<string>("unlimited");
-const customMinutes = ref<number>(30);
-const customIncrement = ref<number>(0);
+const customMinutes = ref<number | null>(null);
+const customIncrement = ref<number | null>(0);
 
 const allSpeedOptions = [
     ...speeds.map((speed) => {
         const name: string = formatTimeControl(speed);
-        return { type: name, name, note: getSpeedName(getSpeedCategory(speed)), icon: null, class: "col-span-2" };
+        return { type: name, name, note: getSpeedName(getSpeedCategory(speed)), class: "col-span-2" };
     }),
-    { type: "unlimited", name: "Unlimited", note: "No clock", icon: markRaw(Stopwatch), class: "col-span-3" },
-    { type: "custom", name: "Custom", note: "Your own time", icon: markRaw(SlidersH), class: "col-span-3" },
+    { type: "unlimited", name: "Unlimited", note: "No clock", class: "col-span-3" },
+    { type: "custom", name: "Custom", note: null, class: "col-span-3" },
 ];
 const speedOptions = computed(() =>
     opponentType.value === "anybody"
@@ -131,11 +133,17 @@ const speedOptions = computed(() =>
 );
 const timeControl = computed<TimeControl | null>(() => {
     if (speedType.value === "custom") {
-        return { initial: customMinutes.value * 60, increment: customIncrement.value };
+        return customMinutes.value
+            ? { initial: customMinutes.value * 60, increment: customIncrement.value ?? 0 }
+            : null;
     }
 
     return speeds.find((speed) => formatTimeControl(speed) === speedType.value) ?? null;
 });
+const isTimeMissing = computed<boolean>(() => speedType.value === "custom" && timeControl.value === null);
+const customNote = computed<string | null>(() =>
+    speedType.value === "custom" && timeControl.value ? getSpeedName(getSpeedCategory(timeControl.value)) : null,
+);
 
 const canBeRated = computed<boolean>(
     () => opponentType.value === "anybody" && account.value !== null && variant.value.type === ChessVariant.Standard,
@@ -145,6 +153,8 @@ const isWaiting = computed<boolean>(() => invitedGameId.value !== null || isSear
 const inviteLink = computed<string>(() => `${requestUrl.origin}/games/${invitedGameId.value}`);
 const isCopied = ref<boolean>(false);
 let copiedTimeout: ReturnType<typeof setTimeout> | undefined;
+
+const toNumber = (value: unknown): number | null => (typeof value === "number" ? value : null);
 
 const createGame = async (): Promise<void> => {
     if (opponent.value.type === "friend") {
@@ -309,13 +319,12 @@ useAnimations(ringsEl, () => {
                             :key="speed.type"
                             :for="`speed-${speed.type}`"
                             :class="speed.class"
-                            class="border-surface-700 bg-surface-900 text-surface-200 hover:not-has-disabled:border-primary-400 has-focus-visible:outline-primary-400 has-checked:border-primary-400 has-checked:bg-primary-500/15 has-checked:text-primary-300 relative grid cursor-pointer justify-items-center rounded-lg border px-3 py-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-disabled:cursor-not-allowed has-disabled:opacity-45"
+                            class="border-surface-700 bg-surface-900 text-surface-200 hover:not-has-disabled:border-primary-400 has-focus-visible:outline-primary-400 has-checked:border-primary-400 has-checked:bg-primary-500/15 has-checked:text-primary-300 relative grid min-h-14.5 cursor-pointer content-center justify-items-center rounded-lg border px-3 py-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-disabled:cursor-not-allowed has-disabled:opacity-45"
                         >
-                            <span class="flex items-center gap-2 font-semibold">
-                                <component :is="speed.icon" v-if="speed.icon" />
-                                {{ speed.name }}
-                            </span>
-                            <span class="text-xs opacity-75">{{ speed.note }}</span>
+                            <span class="font-semibold">{{ speed.name }}</span>
+                            <span v-if="speed.type === 'custom' ? customNote : speed.note" class="text-xs opacity-75">{{
+                                speed.type === "custom" ? customNote : speed.note
+                            }}</span>
                             <RadioButton
                                 v-model="speedType"
                                 :inputId="`speed-${speed.type}`"
@@ -326,28 +335,28 @@ useAnimations(ringsEl, () => {
                             />
                         </label>
                     </div>
-                    <div v-if="speedType === 'custom'" class="mt-1 grid grid-cols-2 gap-2">
+                    <div v-if="speedType === 'custom'" class="mt-1 grid grid-cols-2 items-end gap-2">
                         <label class="text-surface-400 grid gap-1.5 text-xs" for="custom-minutes">
                             Minutes per player
                             <InputNumber
                                 v-model="customMinutes"
+                                @input="customMinutes = toNumber($event.value)"
                                 inputId="custom-minutes"
                                 :min="1"
                                 :max="180"
-                                :allowEmpty="false"
                                 :disabled="isWaiting"
                                 showButtons
                                 fluid
                             />
                         </label>
                         <label class="text-surface-400 grid gap-1.5 text-xs" for="custom-increment">
-                            Seconds per move
+                            Increment in seconds
                             <InputNumber
                                 v-model="customIncrement"
+                                @input="customIncrement = toNumber($event.value)"
                                 inputId="custom-increment"
                                 :min="0"
                                 :max="60"
-                                :allowEmpty="false"
                                 :disabled="isWaiting"
                                 showButtons
                                 fluid
@@ -369,7 +378,7 @@ useAnimations(ringsEl, () => {
                     fluid
                     class="mt-auto font-semibold!"
                     :loading="isLoading"
-                    :disabled="isWaiting"
+                    :disabled="isWaiting || isTimeMissing"
                     @click="createGame"
                 >
                     <Bolt v-if="!isLoading" />
@@ -410,7 +419,7 @@ useAnimations(ringsEl, () => {
                             <Tag severity="secondary">{{ variant.name }}</Tag>
                             <Tag severity="info">
                                 <Stopwatch />
-                                {{ formatTimeControl(timeControl) }}
+                                {{ isTimeMissing ? "Custom" : formatTimeControl(timeControl) }}
                             </Tag>
                             <Tag severity="secondary">{{ isRated ? "Rated" : "Casual" }}</Tag>
                         </div>
@@ -443,7 +452,7 @@ useAnimations(ringsEl, () => {
                             <Tag severity="secondary">{{ variant.name }}</Tag>
                             <Tag severity="info">
                                 <Stopwatch />
-                                {{ formatTimeControl(timeControl) }}
+                                {{ isTimeMissing ? "Custom" : formatTimeControl(timeControl) }}
                             </Tag>
                             <Tag v-if="opponentType === 'anybody'" severity="secondary">
                                 {{ isRated ? "Rated" : "Casual" }}

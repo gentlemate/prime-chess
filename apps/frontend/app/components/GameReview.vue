@@ -9,6 +9,8 @@ const route = useRoute();
 const store = useChessStore();
 const game = reactive(useGameReview(props.savedGame));
 
+useGameTitle(game);
+
 onMounted(() => {
     if (store.game?.id === route.params.id) store.setFinished(true);
 });

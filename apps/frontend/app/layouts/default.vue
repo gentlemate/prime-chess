@@ -14,6 +14,7 @@ const route = useRoute();
 const store = useChessStore();
 const { isSettingsOpen } = useSettings();
 const { account, logout } = useAuth();
+const gameTitle = useCurrentGameTitle();
 
 const isOpen = ref<boolean>(true);
 const isCompact = ref<boolean>(false);
@@ -22,7 +23,11 @@ const accountMenu = ref<{ toggle: (event: Event) => void } | null>(null);
 const accountActions = [{ label: "Log out", icon: markRaw(SignOut), command: logout }];
 let compactQuery: MediaQueryList | null = null;
 
-const title = computed<string>(() => (route.meta.title as string | undefined) ?? "prime-chess");
+const title = computed<string>(() => {
+    if (gameTitle.value?.title && gameTitle.value.path === route.path) return gameTitle.value.title;
+
+    return (route.meta.title as string | undefined) ?? "prime-chess";
+});
 
 const liveGamePath = computed<string | null>(() => {
     if (!store.liveGame) return null;
@@ -214,7 +219,7 @@ watch(
                 >
                     <SidebarIcon />
                 </SidebarTrigger>
-                <span class="flex-1 font-semibold text-white">{{ title }}</span>
+                <span class="min-w-0 flex-1 truncate font-semibold text-white">{{ title }}</span>
                 <Button
                     v-if="canResume"
                     severity="secondary"
