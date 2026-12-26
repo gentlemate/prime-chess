@@ -11,6 +11,7 @@ import router from "@adonisjs/core/services/router";
 
 const AuthController = () => import("#controllers/auth_controller");
 const GamesController = () => import("#controllers/games_controller");
+const PlayersController = () => import("#controllers/players_controller");
 
 router.post("/auth/register", [AuthController, "register"]);
 router.post("/auth/login", [AuthController, "login"]);
@@ -18,7 +19,12 @@ router.post("/auth/logout", [AuthController, "logout"]);
 router.post("/auth/guest", [AuthController, "guest"]);
 router.get("/auth/me", [AuthController, "me"]);
 
+router.get("/players/:username", [PlayersController, "show"]);
+router.get("/players/:username/games", [PlayersController, "games"]);
+router.get("/rankings/:category", [PlayersController, "ranking"]);
+
 router.post("/games/create", [GamesController, "create"]);
+router.get("/games/:id", [GamesController, "show"]);
 router.post("/games/:id/join", [GamesController, "join"]);
 router.post("/games/:id/move", [GamesController, "move"]);
 router.post("/games/:id/resign", [GamesController, "resign"]);

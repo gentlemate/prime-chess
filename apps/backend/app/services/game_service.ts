@@ -15,6 +15,7 @@ import {
     type Move,
     type OnlineGame,
     type PlayedMove,
+    type SavedGame,
     type SideChoice,
     type TimeControl,
 } from "@primechess/types";
@@ -60,6 +61,13 @@ export class GameService {
         await this.save(game);
 
         return game.id;
+    }
+
+    async review(gameId: string): Promise<SavedGame> {
+        const game = await this.repository.findFinished(gameId);
+        if (!game) throw new Exception("Game not found", { status: 404 });
+
+        return game;
     }
 
     async join(gameId: string, identity: Identity): Promise<OnlineGame> {

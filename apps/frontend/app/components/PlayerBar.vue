@@ -3,7 +3,7 @@ defineProps<{
     color: string;
     name: string;
     rating: number | null;
-    time: number;
+    time: number | null;
     severity: string;
     isActive: boolean;
     isYou: boolean;
@@ -19,6 +19,7 @@ defineProps<{
         <span v-if="rating !== null" class="text-surface-400 tabular-nums">{{ rating }}</span>
         <Tag v-if="isYou" severity="info">You</Tag>
         <Tag
+            v-if="time !== null"
             :severity="severity"
             role="timer"
             :class="[

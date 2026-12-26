@@ -7,6 +7,7 @@ import PlayCircle from "@primeicons/vue/play-circle";
 import SidebarIcon from "@primeicons/vue/sidebar";
 import SignIn from "@primeicons/vue/sign-in";
 import SignOut from "@primeicons/vue/sign-out";
+import Trophy from "@primeicons/vue/trophy";
 import User from "@primeicons/vue/user";
 
 const route = useRoute();
@@ -34,6 +35,17 @@ const links = computed(() => {
         { label: "Home", to: "/", icon: markRaw(Home), isLive: false },
         { label: "Create a game", to: "/play", icon: markRaw(Bolt), isLive: false },
     ];
+
+    if (account.value) {
+        items.push({
+            label: "Profile",
+            to: `/profile/${account.value.username}`,
+            icon: markRaw(User),
+            isLive: false,
+        });
+    }
+
+    items.push({ label: "Rankings", to: "/rankings", icon: markRaw(Trophy), isLive: false });
 
     if (liveGamePath.value) {
         items.push({

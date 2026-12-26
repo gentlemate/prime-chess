@@ -1,7 +1,7 @@
 import { DateTime } from "luxon";
 import User from "#models/user";
 import type { StoredMove } from "../types/game.js";
-import type { ChessVariant, SpeedCategory } from "@primechess/types";
+import type { ChessVariant, GameEnd, SessionPlayer, SpeedCategory } from "@primechess/types";
 import { BaseModel, belongsTo, column } from "@adonisjs/lucid/orm";
 import type { BelongsTo } from "@adonisjs/lucid/types/relations";
 
@@ -48,7 +48,7 @@ export default class Game extends BaseModel {
     declare drawOfferIndex: number | null;
 
     @column()
-    declare status: "ongoing" | "checkmate" | "resignation" | "timeout" | "draw";
+    declare status: "ongoing" | GameEnd["state"];
 
     @column()
     declare winner: "w" | "b" | null;
@@ -88,4 +88,19 @@ export default class Game extends BaseModel {
 
     @belongsTo(() => User, { foreignKey: "blackUserId" })
     declare blackUser: BelongsTo<typeof User>;
+
+    getPlayers(): SessionPlayer[] {
+        return [
+            {
+                username: this.whiteUser?.username ?? null,
+                rating: this.whiteRating,
+                ratingChange: this.whiteRatingChange,
+            },
+            {
+                username: this.blackUser?.username ?? null,
+                rating: this.blackRating,
+                ratingChange: this.blackRatingChange,
+            },
+        ];
+    }
 }

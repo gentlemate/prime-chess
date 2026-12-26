@@ -1,10 +1,10 @@
 import realtime from "#services/realtime";
+import { ratings } from "#services/players";
 import { throttle } from "#services/throttle";
 import { Matchmaking } from "#services/matchmaking";
 import { GameService } from "#services/game_service";
 import { SocketTransport } from "#services/game_transport";
 import { GameRepository } from "#services/game_repository";
-import { RatingRepository } from "#services/rating_repository";
 
 export const lobbyRoom = "lobby";
 
@@ -14,7 +14,6 @@ const publishOpenGames = throttle(async () => {
     sockets.forEach((socket) => socket.emit("lobby:update", matchmaking.getOpenGames(socket.data.identity)));
 }, 200);
 
-const ratings = new RatingRepository();
 const games = new GameService(new GameRepository(ratings), new SocketTransport(realtime));
 
 export const matchmaking = new Matchmaking({

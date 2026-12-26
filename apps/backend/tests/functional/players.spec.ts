@@ -5,7 +5,7 @@ import Rating from "#models/rating";
 import type User from "#models/user";
 import testUtils from "@adonisjs/core/services/test_utils";
 import type { Identity } from "../../app/types/game.js";
-import { createUser, play, startGame } from "../helpers.js";
+import { black, createUser, play, startGame, stranger } from "../helpers.js";
 
 const identify = ({ id, username }: User): Identity => ({ userId: id, guestId: null, username });
 
@@ -28,7 +28,66 @@ const playMoves = async (gameId: string, sides: Identity[], moves: string[]) => 
 test.group("Players", (group) => {
     group.each.setup(() => testUtils.db().truncate());
 
-    test("update the ratings once when a rated game ends", async ({ assert }) => {
+    test("show the profile of a new player", async ({ client, assert }) => {
+        await createUser("alice");
+        const response = await client.get("/players/ALICE");
+        const unknown = await client.get("/players/nobody");
+
+        response.assertStatus(200);
+        unknown.assertStatus(404);
+        assert.equal(response.body().username, "alice");
+        assert.deepEqual(response.body().ratings.blitz, { value: 1200, isProvisional: true, gameCount: 0 });
+        assert.deepEqual(response.body().results, { won: 0, drawn: 0, lost: 0 });
+        assert.notProperty(response.body(), "email");
+    });
+
+    test("list the finished games page by page", async ({ client, assert }) => {
+        const { player } = await createUser("alice");
+        const mate = await startGame(client, blitz, [player, black]);
+        await play(client, mate, ["f2f3", "e7e5", "g2g4", "d8h4"], [player, black]);
+        const lost = await startGame(client, null, [black, player]);
+        await play(client, lost, ["e2e4", "e7e5", "g1f3"], [black, player]);
+        await games.resign(lost, { userId: null, guestId: black.value, username: null });
+        const ongoing = await startGame(client, null, [player, stranger]);
+        await play(client, ongoing, ["e2e4", "e7e5"], [player, stranger]);
+        const unplayed = await startGame(client, null, [player, stranger]);
+        await games.resign(unplayed, { userId: null, guestId: stranger.value, username: null });
+
+        const first = await client.get("/players/alice/games").qs({ page: 1, perPage: 1 });
+        const second = await client.get("/players/alice/games").qs({ page: 2, perPage: 1 });
+        const profile = await client.get("/players/alice");
+        const invalid = await client.get("/players/alice/games").qs({ page: 0 });
+
+        assert.equal(first.body().total, 2);
+        assert.containsSubset(first.body().games, [
+            { id: lost, playerIndex: 1, end: { state: "resignation", winner: "b" }, moveCount: 2, timeControl: null },
+        ]);
+        assert.containsSubset(second.body().games, [
+            { id: mate, playerIndex: 0, end: { state: "checkmate", winner: "b" }, moveCount: 2, timeControl: blitz },
+        ]);
+        assert.isNull(first.body().games[0].players[0].username);
+        assert.deepEqual(profile.body().results, { won: 1, drawn: 0, lost: 1 });
+        assert.deepEqual(profile.body().activity, [{ date: new Date().toISOString().slice(0, 10), count: 2 }]);
+        invalid.assertStatus(422);
+    });
+
+    test("let anyone review a finished game only", async ({ client, assert }) => {
+        const { player } = await createUser("alice");
+        const gameId = await startGame(client, blitz, [player, black]);
+        await play(client, gameId, ["f2f3", "e7e5"], [player, black]);
+        const ongoing = await client.get(`/games/${gameId}`);
+        await play(client, gameId, ["g2g4", "d8h4"], [player, black]);
+        const finished = await client.get(`/games/${gameId}`);
+
+        ongoing.assertStatus(404);
+        finished.assertStatus(200);
+        assert.lengthOf(finished.body().state.moves, 4);
+        assert.lengthOf(finished.body().moveTimes, 4);
+        assert.equal(finished.body().players[0].username, "alice");
+        assert.notProperty(finished.body().players[1], "guestId");
+    });
+
+    test("update the ratings once when a rated game ends", async ({ client, assert }) => {
         const { user: alice } = await createUser("alice");
         const { user: bob } = await createUser("bob");
         const { gameId, sides } = await startMatch(alice, bob);
@@ -37,17 +96,28 @@ test.group("Players", (group) => {
         const [loser, winner] = session.players;
         const game = await Game.findOrFail(gameId);
         await game.merge({ updatedAt: game.updatedAt }).save();
-        const ratings = await Rating.all();
+        const profile = await client.get(`/players/${winner!.username}`);
+        const ranking = await client.get("/rankings/blitz");
+        const otherRanking = await client.get("/rankings/bullet");
+        const invalid = await client.get("/rankings/slow");
 
         assert.isTrue(session.isRated);
         assert.equal(winner!.rating, 1200);
         assert.isAbove(winner!.ratingChange!, 0);
         assert.equal(loser!.ratingChange, -winner!.ratingChange!);
         assert.equal(game.blackRatingChange, winner!.ratingChange);
-        assert.sameMembers(
-            ratings.map(({ value }) => Math.round(value)),
-            [1200 - winner!.ratingChange!, 1200 + winner!.ratingChange!],
+        assert.lengthOf(await Rating.all(), 2);
+        assert.equal(profile.body().ratings.blitz.value, 1200 + winner!.ratingChange!);
+        assert.deepEqual(
+            profile.body().ratingHistory.blitz.map(({ value }: { value: number }) => value),
+            [1200 + winner!.ratingChange!],
         );
+        assert.deepEqual(
+            ranking.body().players.map(({ username }: { username: string }) => username),
+            [winner!.username, loser!.username],
+        );
+        assert.lengthOf(otherRanking.body().players, 0);
+        invalid.assertStatus(422);
     });
 
     test("do not rate a game that barely started, a casual game or a friend's game", async ({ client, assert }) => {

@@ -1,16 +1,16 @@
 import Game from "#models/game";
 import games from "#services/games";
+import { ratings } from "#services/players";
 import { test } from "@japa/runner";
 import { DateTime } from "luxon";
 import { setTimeout } from "node:timers/promises";
 import { GameService } from "#services/game_service";
 import testUtils from "@adonisjs/core/services/test_utils";
 import { GameRepository } from "#services/game_repository";
-import { RatingRepository } from "#services/rating_repository";
 import type { Identity } from "../../app/types/game.js";
 import { black, createGame, createUser, play, post, startGame, white } from "../helpers.js";
 
-const restart = () => new GameService(new GameRepository(new RatingRepository()), { broadcast: () => {} });
+const restart = () => new GameService(new GameRepository(ratings), { broadcast: () => {} });
 
 const named = (username: string | null) => ({ username, rating: null, ratingChange: null });
 

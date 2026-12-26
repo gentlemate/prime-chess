@@ -10,6 +10,10 @@ export default class GamesController {
         return games.create(ensureIdentity(ctx), variant, timeControl, side);
     }
 
+    async show({ params }: HttpContext) {
+        return games.review(params.id);
+    }
+
     async join(ctx: HttpContext) {
         return games.join(ctx.params.id, ensureIdentity(ctx));
     }

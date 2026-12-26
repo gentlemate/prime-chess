@@ -38,6 +38,8 @@ export function useElapsedTimes(game: ChessGame) {
     }
 
     onMounted(() => {
+        if (game.isReview) return;
+
         watch(
             () => ({
                 gameId: store.game?.id ?? null,

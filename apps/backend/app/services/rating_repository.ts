@@ -2,10 +2,12 @@ import User from "#models/user";
 import { DateTime } from "luxon";
 import Rating from "#models/rating";
 import type { TransactionClientContract } from "@adonisjs/lucid/types/database";
-import type { SpeedCategory } from "@primechess/types";
+import type { PlayerRating, RankedPlayer, SpeedCategory } from "@primechess/types";
 import { defaultVolatility, inflateDeviation, maxDeviation, updateRating } from "#services/glicko";
 
 const ratingPeriod = 5;
+const provisionalDeviation = 110;
+const rankingSize = 100;
 
 export interface RatingUpdate {
     value: number;
@@ -20,6 +22,34 @@ export class RatingRepository {
         const user = await User.findOrFail(userId);
 
         return user.startingRating;
+    }
+
+    async findAll({ id, startingRating }: User): Promise<Record<SpeedCategory, PlayerRating>> {
+        const ratings = await Rating.query().where("userId", id);
+        const serialize = (category: SpeedCategory): PlayerRating => {
+            const rating = ratings.find((candidate) => candidate.category === category);
+
+            return rating ? this.serialize(rating) : { value: startingRating, isProvisional: true, gameCount: 0 };
+        };
+
+        return {
+            bullet: serialize("bullet"),
+            blitz: serialize("blitz"),
+            rapid: serialize("rapid"),
+            classical: serialize("classical"),
+        };
+    }
+
+    async getRanking(category: SpeedCategory): Promise<RankedPlayer[]> {
+        const ratings = await Rating.query()
+            .where("category", category)
+            .where("gameCount", ">", 0)
+            .preload("user")
+            .orderBy("value", "desc")
+            .orderBy("id")
+            .limit(rankingSize);
+
+        return ratings.map((rating) => ({ username: rating.user.username, ...this.serialize(rating) }));
     }
 
     async applyResult(
@@ -71,5 +101,9 @@ export class RatingRepository {
 
             return rating.useTransaction(client);
         });
+    }
+
+    private serialize({ value, deviation, gameCount }: Rating): PlayerRating {
+        return { value: Math.round(value), isProvisional: deviation > provisionalDeviation, gameCount };
     }
 }

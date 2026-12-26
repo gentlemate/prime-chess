@@ -10,6 +10,7 @@ export type ChessGame = Omit<ChessCore, "tryMove" | "cancelLastMove"> & {
     loseOnTime?: (playerIndex: number) => void;
     clock?: ReceivedClock | null;
     isWaiting?: boolean;
+    isReview?: boolean;
     isRated?: boolean;
     playerNames?: (string | null)[];
     playerRatings?: (number | null)[];

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ChessVariant } from "@primechess/types";
 import Stopwatch from "@primeicons/vue/stopwatch";
 import type { ChessGame } from "~/types/ChessGame";
 
@@ -11,6 +10,7 @@ const props = defineProps<{
 const store = useChessStore();
 const { clocks } = useGameClock(props.game);
 
+const isReadOnly = computed<boolean>(() => props.game.isReview === true);
 const isFirstMove = computed<boolean>(() => props.game.activeHalfmoveIndex === 0);
 const isLastMove = computed<boolean>(() => props.game.activeHalfmoveIndex === props.game.algebraicMoves.length);
 
@@ -27,7 +27,7 @@ const sides = computed(() => {
         color: colors[index]!,
         name: props.game.playerNames?.[index] ?? (index === 0 ? "White" : "Black"),
         rating: props.game.playerRatings?.[index] ?? null,
-        time: clocks.value[index]?.time ?? 0,
+        time: isReadOnly.value && !props.game.clock ? null : (clocks.value[index]?.time ?? 0),
         severity: clocks.value[index]?.severity ?? "success",
         isActive: !result.value && index === props.game.activePlayerIndex,
         isYou: index === props.playerIndex,
@@ -40,10 +40,6 @@ const pastMoveLabel = computed<string | null>(() => {
 
     return isLastMove.value || !algebraic ? null : getMoveLabel(algebraic, halfmoveIndex);
 });
-
-const variantLabel = computed<string>(() =>
-    store.game?.state.variant === ChessVariant.FischerRandom ? "Fischer random" : "Standard",
-);
 
 const ratingChange = computed<number | null>(() =>
     props.playerIndex === undefined ? null : (props.game.ratingChanges?.[props.playerIndex] ?? null),
@@ -64,7 +60,7 @@ watch(
 );
 
 watch([() => props.game.status.state, () => store.game], ([state]) => {
-    store.setFinished(state !== "ongoing");
+    if (!isReadOnly.value) store.setFinished(state !== "ongoing");
 });
 
 onBeforeUnmount(() => {
@@ -96,7 +92,7 @@ onBeforeUnmount(() => {
             <Card class="border-surface-800 border" :pt="{ content: { class: 'flex flex-wrap items-center gap-2' } }">
                 <template #content>
                     <Tag v-if="result" :severity="result.severity">{{ result.title }}</Tag>
-                    <Tag severity="secondary">{{ variantLabel }}</Tag>
+                    <Tag severity="secondary">{{ getVariantName(game.variant) }}</Tag>
                     <Tag severity="info">
                         <Stopwatch />
                         {{ formatTimeControl(game.timeControl) }}

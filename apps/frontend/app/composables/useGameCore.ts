@@ -31,6 +31,7 @@ export function useGameCore(state: GameState | null = null) {
     const boardStatus = ref<GameStatus>(game.value.getStatus());
     const outcome = ref<GameOutcome | null>(state?.outcome ?? null);
     const status = computed<GameStatus | GameOutcome>(() => outcome.value ?? boardStatus.value);
+    const variant = ref<ChessVariant>(state?.variant ?? ChessVariant.Standard);
     const timeControl = ref<TimeControl | null>(state?.timeControl ?? null);
     const canMove = computed<boolean>(() => isActiveMoveTheLast() && status.value.state === "ongoing");
 
@@ -86,6 +87,7 @@ export function useGameCore(state: GameState | null = null) {
         history.value = game.value.getHistory();
         board.value = game.value.getChessboard();
         outcome.value = state.outcome;
+        variant.value = state.variant;
         timeControl.value = state.timeControl;
         activeHalfmoveIndex.value = lastHalfmoveIndex.value;
         updateInternalState();
@@ -190,6 +192,7 @@ export function useGameCore(state: GameState | null = null) {
         legalMoves,
         status,
         outcome,
+        variant,
         timeControl,
         canMove,
         algebraicMoves,

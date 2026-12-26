@@ -2,7 +2,7 @@ import vine from "@vinejs/vine";
 import { DateTime } from "luxon";
 import GameModel from "#models/game";
 import db from "@adonisjs/lucid/services/db";
-import type { GameOutcome, SpeedCategory } from "@primechess/types";
+import type { GameOutcome, SavedGame, SpeedCategory, TimeControl } from "@primechess/types";
 import type { RatingRepository, RatingUpdate } from "#services/rating_repository";
 import type { Game, Identity, StoredGame } from "../types/game.js";
 import type { TransactionClientContract } from "@adonisjs/lucid/types/database";
@@ -18,11 +18,27 @@ export class GameRepository {
         return this.ratings.findValue(userId, category);
     }
 
+    async findFinished(gameId: string): Promise<SavedGame | null> {
+        const record = await this.findRecord(gameId);
+        if (!record?.endedAt) return null;
+
+        return {
+            id: record.id,
+            players: record.getPlayers(),
+            state: {
+                variant: record.variant,
+                initialFen: record.initialFen,
+                moves: record.moves.map(({ from, to, promotion }) => ({ from, to, promotion })),
+                timeControl: this.getTimeControl(record),
+                outcome: this.getOutcome(record),
+            },
+            moveTimes: record.moves.map(({ time }) => time),
+            endedAt: record.endedAt.toISO()!,
+        };
+    }
+
     async find(gameId: string): Promise<StoredGame | null> {
-        if (!vine.helpers.isUUID(gameId)) return null;
-
-        const record = await GameModel.query().where("id", gameId).preload("whiteUser").preload("blackUser").first();
-
+        const record = await this.findRecord(gameId);
         if (!record) return null;
 
         const players: Identity[] = [
@@ -33,8 +49,7 @@ export class GameRepository {
         return {
             id: record.id,
             variant: record.variant,
-            timeControl:
-                record.initialTime === null ? null : { initial: record.initialTime, increment: record.increment ?? 0 },
+            timeControl: this.getTimeControl(record),
             initialFen: record.initialFen,
             moves: record.moves,
             players: record.startedAt
@@ -117,6 +132,16 @@ export class GameRepository {
         const whiteScore = winner === null ? 0.5 : winner === "w" ? 1 : 0;
 
         return this.ratings.applyResult([whiteUserId, blackUserId], ratingCategory, whiteScore, client);
+    }
+
+    private async findRecord(gameId: string): Promise<GameModel | null> {
+        if (!vine.helpers.isUUID(gameId)) return null;
+
+        return GameModel.query().where("id", gameId).preload("whiteUser").preload("blackUser").first();
+    }
+
+    private getTimeControl({ initialTime, increment }: GameModel): TimeControl | null {
+        return initialTime === null ? null : { initial: initialTime, increment: increment ?? 0 };
     }
 
     async deleteUnjoined(before: Date): Promise<void> {
