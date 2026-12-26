@@ -10,6 +10,7 @@ const props = defineProps<{
 
 const store = useChessStore();
 const { clocks } = useGameClock(props.game);
+useMoveKeys(props.game);
 
 const isReadOnly = computed<boolean>(() => props.game.isReview === true || props.game.isSpectating === true);
 const isFirstMove = computed<boolean>(() => props.game.activeHalfmoveIndex === 0);
