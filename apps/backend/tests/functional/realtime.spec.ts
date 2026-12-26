@@ -1,6 +1,6 @@
 import { test } from "@japa/runner";
 import games from "#services/games";
-import type { GameEvent } from "@primechess/types";
+import type { GameEvent, OpenGame } from "@primechess/types";
 import type { ApiClient } from "@japa/api-client";
 import { io, type Socket } from "socket.io-client";
 import { once } from "node:events";
@@ -75,5 +75,62 @@ test.group("Realtime", () => {
         socket.emit("game:listen", { id: gameId }, "respond");
 
         assert.isTrue(await listen(socket, gameId));
+    });
+
+    test("find an opponent for two players", async ({ client, assert, cleanup }) => {
+        const request = { variant: 0, timeControl: { initial: 300, increment: 0 } };
+        const search = (socket: Socket, data: unknown): Promise<boolean> =>
+            socket.timeout(2000).emitWithAck("matchmaking:search", data);
+        const guests = await Promise.all([guestCookies(client), guestCookies(client), guestCookies(client)]);
+        const sockets = guests.map(({ cookie }) => connect(cookie));
+        const unknown = connect();
+        cleanup(() => {
+            [...sockets, unknown].forEach((socket) => socket.disconnect());
+        });
+
+        assert.isFalse(await search(unknown, request));
+        assert.isFalse(await search(sockets[0], { ...request, timeControl: null }));
+        assert.isTrue(await search(sockets[2], request));
+        sockets[2].disconnect();
+        await listen(sockets[0], "unknown");
+
+        const found = sockets.slice(0, 2).map((socket) => once(socket as any, "matchmaking:found"));
+        assert.isTrue(await search(sockets[0], request));
+        assert.isTrue(await search(sockets[1], request));
+        const [[first], [second]] = await Promise.all(found);
+
+        assert.equal(first, second);
+        assert.isTrue(await listen(sockets[0], first));
+        assert.isTrue(await listen(sockets[1], first));
+    });
+
+    test("join a game from the lobby", async ({ client, assert, cleanup }) => {
+        const request = { variant: 1, timeControl: { initial: 60, increment: 0 } };
+        const guests = await Promise.all([guestCookies(client), guestCookies(client)]);
+        const [seeker, visitor] = guests.map(({ cookie }) => connect(cookie));
+        const unknown = connect();
+        cleanup(() => {
+            [seeker, visitor, unknown].forEach((socket) => socket.disconnect());
+        });
+        const join = (socket: Socket, id: unknown): Promise<string | null> =>
+            socket.timeout(2000).emitWithAck("lobby:join", id);
+
+        assert.deepEqual(await visitor.timeout(2000).emitWithAck("lobby:listen"), []);
+        const updated = once(visitor as any, "lobby:update");
+        await seeker.timeout(2000).emitWithAck("matchmaking:search", request);
+        const [openGames] = (await updated) as [OpenGame[]];
+        assert.containsSubset(openGames, [{ ...request, username: null }]);
+        assert.notEqual(openGames[0].id, seeker.id);
+
+        assert.isNull(await join(visitor, "unknown"));
+        assert.isNull(await join(unknown, openGames[0].id));
+        assert.isNull(await join(seeker, openGames[0].id));
+
+        const found = once(seeker as any, "matchmaking:found");
+        const emptied = once(visitor as any, "lobby:update");
+        const gameId = await join(visitor, openGames[0].id);
+        assert.deepEqual(await found, [gameId]);
+        assert.deepEqual(await emptied, [[]]);
+        assert.isNull(await join(visitor, openGames[0].id));
     });
 });

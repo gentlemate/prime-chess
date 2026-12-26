@@ -1,5 +1,5 @@
 import games from "#services/games";
-import identityConfig from "#config/identity";
+import { ensureIdentity } from "#services/identity";
 import type { HttpContext } from "@adonisjs/core/http";
 import { createGameValidator, moveValidator } from "#validators/game";
 
@@ -7,11 +7,11 @@ export default class GamesController {
     async create(ctx: HttpContext) {
         const { variant, timeControl, side } = await ctx.request.validateUsing(createGameValidator);
 
-        return games.create(this.identify(ctx), variant, timeControl, side);
+        return games.create(ensureIdentity(ctx), variant, timeControl, side);
     }
 
     async join(ctx: HttpContext) {
-        return games.join(ctx.params.id, this.identify(ctx));
+        return games.join(ctx.params.id, ensureIdentity(ctx));
     }
 
     async move({ params, identity, request }: HttpContext) {
@@ -28,16 +28,5 @@ export default class GamesController {
 
     async declineDraw({ params, identity }: HttpContext) {
         return games.declineDraw(params.id, identity);
-    }
-
-    private identify({ identity, response }: HttpContext) {
-        if (identity.userId === null && identity.guestId === null) {
-            identity.guestId = crypto.randomUUID();
-            response.encryptedCookie(identityConfig.guestCookie, identity.guestId, {
-                maxAge: identityConfig.guestDuration,
-            });
-        }
-
-        return identity;
     }
 }

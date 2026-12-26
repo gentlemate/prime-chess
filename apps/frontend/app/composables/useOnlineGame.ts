@@ -37,6 +37,7 @@ export function useOnlineGame(gameId: string) {
 
     onMounted(async () => {
         try {
+            await RealtimeService.openSession();
             await ApiService.joinGame(gameId);
             unsubscribe = await RealtimeService.subscribe(gameId, receiveEvent, resync);
 

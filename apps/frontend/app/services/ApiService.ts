@@ -43,6 +43,10 @@ export class ApiService {
         await this.request("POST", "/auth/logout");
     }
 
+    static async openGuestSession(): Promise<boolean> {
+        return (await this.request<{ isNew: boolean }>("POST", "/auth/guest")).isNew;
+    }
+
     static createGame(variant: ChessVariant, timeControl: TimeControl | null, side: SideChoice): Promise<OnlineGame> {
         return this.request("POST", "/games/create", { variant, timeControl, side });
     }

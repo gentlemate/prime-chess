@@ -1,49 +1,112 @@
 import { io, type Socket } from "socket.io-client";
-import type { ClientEvents, GameEvent, ServerEvents } from "@primechess/types";
+import { ApiService } from "~/services/ApiService";
+import type { ClientEvents, GameEvent, MatchRequest, OpenGame, ServerEvents } from "@primechess/types";
+
+type RealtimeSocket = Socket<ServerEvents, ClientEvents>;
 
 export class RealtimeService {
-    private static socket: Socket<ServerEvents, ClientEvents> | null = null;
+    private static socket: RealtimeSocket | null = null;
     private static listenerCount = 0;
 
-    static async subscribe(
+    static async openSession(): Promise<void> {
+        if (await ApiService.openGuestSession()) this.reconnect();
+    }
+
+    static reconnect(): void {
+        if (this.socket?.active) this.socket.disconnect().connect();
+    }
+
+    static subscribe(
         gameId: string,
         onEvent: (event: GameEvent) => void,
         onReconnect: () => void,
     ): Promise<() => void> {
         const socket = this.getSocket();
-        const listen = (): Promise<boolean> => socket.timeout(10000).emitWithAck("game:listen", gameId);
-
         const receive = (receivedId: string, event: GameEvent): void => {
             if (receivedId === gameId) onEvent(event);
         };
 
+        socket.on("game:event", receive);
+
+        return this.listen(
+            () => socket.timeout(10000).emitWithAck("game:listen", gameId),
+            () => {
+                socket.off("game:event", receive);
+            },
+            onReconnect,
+        );
+    }
+
+    static search(request: MatchRequest, onFound: (gameId: string) => void): Promise<() => void> {
+        const socket = this.getSocket();
+
+        socket.on("matchmaking:found", onFound);
+
+        return this.listen(
+            () => socket.timeout(10000).emitWithAck("matchmaking:search", request),
+            () => {
+                socket.off("matchmaking:found", onFound);
+                if (socket.connected) socket.emit("matchmaking:cancel");
+            },
+        );
+    }
+
+    static watchOpenGames(onUpdate: (openGames: OpenGame[]) => void): Promise<() => void> {
+        const socket = this.getSocket();
+
+        socket.on("lobby:update", onUpdate);
+
+        return this.listen(
+            async () => {
+                onUpdate(await socket.timeout(10000).emitWithAck("lobby:listen"));
+                return true;
+            },
+            () => {
+                socket.off("lobby:update", onUpdate);
+                if (socket.connected) socket.emit("lobby:leave");
+            },
+        );
+    }
+
+    static async joinOpenGame(openGameId: string): Promise<string | null> {
+        await this.openSession();
+
+        return this.getSocket().timeout(10000).emitWithAck("lobby:join", openGameId);
+    }
+
+    private static async listen(
+        request: () => Promise<boolean>,
+        onStop: () => void,
+        onReconnect?: () => void,
+    ): Promise<() => void> {
+        const socket = this.getSocket();
+        let isStopped = false;
+
         const restore = async (): Promise<void> => {
             try {
-                await listen();
+                await request();
             } catch (error) {
-                console.error("Failed to listen to the game again.", error);
+                console.error("Failed to restore the connection.", error);
             }
 
-            onReconnect();
+            onReconnect?.();
         };
 
-        let isStopped = false;
         const stop = (): void => {
             if (isStopped) return;
 
             isStopped = true;
-            socket.off("game:event", receive);
+            onStop();
             socket.off("connect", restore);
             this.listenerCount--;
             if (this.listenerCount === 0) socket.disconnect();
         };
 
         this.listenerCount++;
-        socket.on("game:event", receive);
-        socket.connect();
+        if (!socket.active) socket.connect();
 
         try {
-            if (!(await listen())) throw new Error("Failed to listen to the game");
+            if (!(await request())) throw new Error("The server refused the request");
         } catch (error) {
             stop();
             throw error;
@@ -54,11 +117,11 @@ export class RealtimeService {
         return stop;
     }
 
-    private static getSocket(): Socket<ServerEvents, ClientEvents> {
+    private static getSocket(): RealtimeSocket {
         if (this.socket) return this.socket;
 
         const { $apiBaseUrl } = useNuxtApp();
-        const socket: Socket<ServerEvents, ClientEvents> = io($apiBaseUrl, {
+        const socket: RealtimeSocket = io($apiBaseUrl, {
             autoConnect: false,
             withCredentials: true,
             transports: ["websocket", "polling"],
@@ -69,8 +132,13 @@ export class RealtimeService {
             if (socket.active) return;
 
             setTimeout(() => {
-                if (this.listenerCount > 0) socket.connect();
+                if (this.listenerCount > 0 && !socket.active) socket.connect();
             }, 2000);
+        });
+
+        window.addEventListener("pagehide", () => socket.disconnect());
+        window.addEventListener("pageshow", ({ persisted }) => {
+            if (persisted && this.listenerCount > 0 && !socket.active) socket.connect();
         });
 
         this.socket = socket;

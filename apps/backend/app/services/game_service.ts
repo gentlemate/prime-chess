@@ -39,24 +39,24 @@ export class GameService {
     ): Promise<OnlineGame> {
         const player = this.toPlayer(identity);
         const playerIndex = this.pickPlayerIndex(side);
-        const game: Game = {
-            id: crypto.randomUUID(),
-            variant,
-            timeControl,
-            chess: variant === ChessVariant.FischerRandom ? chess.fischerRandom() : chess.new(),
-            players: playerIndex === 0 ? [player, null] : [null, player],
-            clock: timeControl ? new GameClock(timeControl, () => this.checkClock(game)) : null,
-            drawOfferIndex: null,
-            outcome: null,
-            moveTimes: [],
-            saving: Promise.resolve(),
-            lastActivityAt: Date.now(),
-        };
-
-        this.games.set(game.id, game);
+        const game = this.start(variant, timeControl, playerIndex === 0 ? [player, null] : [null, player]);
         await this.save(game);
 
         return this.serialize(game, playerIndex);
+    }
+
+    async createMatch(
+        opponents: [Identity, Identity],
+        variant: ChessVariant,
+        timeControl: TimeControl,
+    ): Promise<string> {
+        const players = opponents.map((identity) => this.toPlayer(identity));
+        if (this.pickPlayerIndex("random") === 1) players.reverse();
+
+        const game = this.start(variant, timeControl, players);
+        await this.save(game);
+
+        return game.id;
     }
 
     async join(gameId: string, identity: Identity): Promise<OnlineGame> {
@@ -237,6 +237,26 @@ export class GameService {
         game.lastActivityAt = Date.now();
         this.transport.broadcast(game.id, { event: "update", session: this.getSession(game) });
         await this.save(game);
+    }
+
+    private start(variant: ChessVariant, timeControl: TimeControl | null, players: (Identity | null)[]): Game {
+        const game: Game = {
+            id: crypto.randomUUID(),
+            variant,
+            timeControl,
+            chess: variant === ChessVariant.FischerRandom ? chess.fischerRandom() : chess.new(),
+            players,
+            clock: timeControl ? new GameClock(timeControl, () => this.checkClock(game)) : null,
+            drawOfferIndex: null,
+            outcome: null,
+            moveTimes: [],
+            saving: Promise.resolve(),
+            lastActivityAt: Date.now(),
+        };
+
+        this.games.set(game.id, game);
+
+        return game;
     }
 
     private hasStarted(game: Game): boolean {

@@ -15,6 +15,7 @@ const GamesController = () => import("#controllers/games_controller");
 router.post("/auth/register", [AuthController, "register"]);
 router.post("/auth/login", [AuthController, "login"]);
 router.post("/auth/logout", [AuthController, "logout"]);
+router.post("/auth/guest", [AuthController, "guest"]);
 router.get("/auth/me", [AuthController, "me"]);
 
 router.post("/games/create", [GamesController, "create"]);

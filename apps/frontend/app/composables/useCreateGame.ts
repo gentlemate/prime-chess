@@ -25,6 +25,7 @@ export function useCreateGame() {
         hasError.value = false;
 
         try {
+            await RealtimeService.openSession();
             const { gameId } = await ApiService.createGame(variant, timeControl, side);
             const stopListening = await RealtimeService.subscribe(
                 gameId,

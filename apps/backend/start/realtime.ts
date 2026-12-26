@@ -1,4 +1,4 @@
-import games from "#services/games";
+import games, { lobbyRoom, matchmaking } from "#services/games";
 import realtime from "#services/realtime";
 import app from "@adonisjs/core/services/app";
 import type { Identity } from "../app/types/game.js";
@@ -6,6 +6,7 @@ import logger from "@adonisjs/core/services/logger";
 import server from "@adonisjs/core/services/server";
 import { ServerResponse, type IncomingMessage } from "node:http";
 import { getGameRoom } from "#services/game_transport";
+import { matchRequestValidator } from "#validators/game";
 import IdentityMiddleware from "#middleware/identity_middleware";
 import InitializeAuthMiddleware from "@adonisjs/auth/initialize_auth_middleware";
 
@@ -22,6 +23,8 @@ const identify = async (message: IncomingMessage): Promise<Identity> => {
 
     return ctx.identity;
 };
+
+const canSearch = ({ userId, guestId }: Identity): boolean => userId !== null || guestId !== null;
 
 realtime.use(async (socket, next) => {
     try {
@@ -46,6 +49,57 @@ realtime.on("connection", (socket) => {
             respond(false);
         }
     });
+
+    socket.on("lobby:listen", async (respond) => {
+        if (typeof respond !== "function") return;
+
+        await socket.join(lobbyRoom);
+        respond(matchmaking.getOpenGames(socket.data.identity));
+    });
+
+    socket.on("lobby:join", async (openGameId, respond) => {
+        if (typeof openGameId !== "string" || typeof respond !== "function") return;
+
+        const { identity } = socket.data;
+
+        if (identity.userId === null && identity.guestId === null) {
+            respond(null);
+            return;
+        }
+
+        try {
+            respond(await matchmaking.join(openGameId, socket.id, identity));
+        } catch (error) {
+            logger.error({ err: error }, "Failed to join an open game");
+            respond(null);
+        }
+    });
+
+    socket.on("lobby:leave", () => socket.leave(lobbyRoom));
+
+    socket.on("matchmaking:search", async (data, respond) => {
+        if (typeof respond !== "function") return;
+
+        const { identity } = socket.data;
+        const [error, request] = await matchRequestValidator.tryValidate(data);
+
+        if (error || !socket.connected || !canSearch(identity)) {
+            respond(false);
+            return;
+        }
+
+        try {
+            await matchmaking.search({ id: socket.id, identity, request });
+            respond(true);
+        } catch (searchError) {
+            logger.error({ err: searchError }, "Failed to search for an opponent");
+            matchmaking.cancel(socket.id);
+            respond(false);
+        }
+    });
+
+    socket.on("matchmaking:cancel", () => matchmaking.cancel(socket.id));
+    socket.on("disconnect", () => matchmaking.cancel(socket.id));
 });
 
 app.ready(() => {

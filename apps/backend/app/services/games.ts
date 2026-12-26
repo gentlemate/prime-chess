@@ -1,8 +1,24 @@
 import realtime from "#services/realtime";
+import { throttle } from "#services/throttle";
+import { Matchmaking } from "#services/matchmaking";
 import { GameService } from "#services/game_service";
 import { SocketTransport } from "#services/game_transport";
 import { GameRepository } from "#services/game_repository";
 
+export const lobbyRoom = "lobby";
+
+const publishOpenGames = throttle(async () => {
+    const sockets = await realtime.local.in(lobbyRoom).fetchSockets();
+
+    sockets.forEach((socket) => socket.emit("lobby:update", matchmaking.getOpenGames(socket.data.identity)));
+}, 200);
+
 const games = new GameService(new GameRepository(), new SocketTransport(realtime));
+
+export const matchmaking = new Matchmaking({
+    createGame: (players, { variant, timeControl }) => games.createMatch(players, variant, timeControl),
+    notify: (seekerId, gameId) => realtime.to(seekerId).emit("matchmaking:found", gameId),
+    onChange: () => publishOpenGames(),
+});
 
 export default games;

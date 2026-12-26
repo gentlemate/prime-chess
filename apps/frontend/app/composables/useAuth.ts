@@ -1,5 +1,6 @@
 import type { Account } from "@primechess/types";
 import { ApiError, ApiService } from "~/services/ApiService";
+import { RealtimeService } from "~/services/RealtimeService";
 import type { AccountDetails, Credentials } from "~/types/Credentials";
 
 export function useAuth() {
@@ -14,6 +15,7 @@ export function useAuth() {
 
         try {
             account.value = await action();
+            RealtimeService.reconnect();
             await navigateTo("/");
         } catch (error) {
             errors.value = getErrors(error);
@@ -37,6 +39,7 @@ export function useAuth() {
         try {
             await ApiService.logout();
             account.value = null;
+            RealtimeService.reconnect();
             if (store.game?.type === "online") store.clearGame();
             await navigateTo("/");
         } catch (error) {

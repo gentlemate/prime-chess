@@ -1,9 +1,24 @@
+import type { ChessVariant } from "./ChessVariant.js";
+import type { OpenGame } from "./Lobby.js";
 import type { GameEvent } from "./OnlineGame.js";
+import type { TimeControl } from "./TimeControl.js";
+
+export interface MatchRequest {
+    variant: ChessVariant;
+    timeControl: TimeControl;
+}
 
 export interface ServerEvents {
     "game:event": (gameId: string, event: GameEvent) => void;
+    "matchmaking:found": (gameId: string) => void;
+    "lobby:update": (openGames: OpenGame[]) => void;
 }
 
 export interface ClientEvents {
     "game:listen": (gameId: string, respond: (isListening: boolean) => void) => void;
+    "matchmaking:search": (request: MatchRequest, respond: (isSearching: boolean) => void) => void;
+    "matchmaking:cancel": () => void;
+    "lobby:listen": (respond: (openGames: OpenGame[]) => void) => void;
+    "lobby:leave": () => void;
+    "lobby:join": (openGameId: string, respond: (gameId: string | null) => void) => void;
 }

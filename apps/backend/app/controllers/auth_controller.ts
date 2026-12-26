@@ -1,5 +1,6 @@
 import User from "#models/user";
 import identityConfig from "#config/identity";
+import { ensureIdentity } from "#services/identity";
 import type { Account } from "@primechess/types";
 import type { HttpContext } from "@adonisjs/core/http";
 import { loginValidator, registerValidator } from "#validators/auth";
@@ -27,6 +28,13 @@ export default class AuthController {
 
         response.clearCookie(identityConfig.sessionCookie);
         return response.noContent();
+    }
+
+    async guest(ctx: HttpContext) {
+        const isNew = ctx.identity.userId === null && ctx.identity.guestId === null;
+        ensureIdentity(ctx);
+
+        return { isNew };
     }
 
     async me({ auth }: HttpContext) {

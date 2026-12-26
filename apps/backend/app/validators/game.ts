@@ -1,16 +1,24 @@
 import vine from "@vinejs/vine";
 import { ChessVariant } from "@primechess/types";
 
+const timeControl = () =>
+    vine.object({
+        initial: vine.number().withoutDecimals().range([60, 10800]),
+        increment: vine.number().withoutDecimals().range([0, 60]),
+    });
+
 export const createGameValidator = vine.compile(
     vine.object({
         variant: vine.enum(ChessVariant),
-        timeControl: vine
-            .object({
-                initial: vine.number().withoutDecimals().range([60, 10800]),
-                increment: vine.number().withoutDecimals().range([0, 60]),
-            })
-            .nullable(),
+        timeControl: timeControl().nullable(),
         side: vine.enum(["white", "random", "black"]),
+    }),
+);
+
+export const matchRequestValidator = vine.compile(
+    vine.object({
+        variant: vine.enum(ChessVariant),
+        timeControl: timeControl(),
     }),
 );
 

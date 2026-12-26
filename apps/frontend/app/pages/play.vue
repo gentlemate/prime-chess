@@ -18,17 +18,18 @@ type OpponentType = "local" | "friend" | "anybody" | "computer";
 const route = useRoute();
 const requestUrl = useRequestURL();
 const { isLoading, hasError, invitedGameId, createLocalGame, createOnlineGame, stopWaiting } = useCreateGame();
+const { isSearching, hasSearchError, search, stopSearching } = useMatchmaking();
 
 const opponents = [
     {
-        type: "local" as OpponentType,
-        name: "Local",
-        note: "Same screen",
-        icon: markRaw(Desktop),
+        type: "anybody" as OpponentType,
+        name: "Anybody",
+        note: "Find an opponent",
+        icon: markRaw(Users),
         isAvailable: true,
-        heading: "Play on this screen",
-        description: "White and Black take turns on the same board.",
-        action: "Start game",
+        heading: "Play anybody",
+        description: "We pair you with a player who picked the same settings. Sides are random.",
+        action: "Find an opponent",
     },
     {
         type: "friend" as OpponentType,
@@ -41,14 +42,14 @@ const opponents = [
         action: "Create game",
     },
     {
-        type: "anybody" as OpponentType,
-        name: "Anybody",
-        note: "Coming soon",
-        icon: markRaw(Users),
-        isAvailable: false,
-        heading: "",
-        description: "",
-        action: "",
+        type: "local" as OpponentType,
+        name: "Local",
+        note: "Same screen",
+        icon: markRaw(Desktop),
+        isAvailable: true,
+        heading: "Play on this screen",
+        description: "White and Black take turns on the same board.",
+        action: "Start game",
     },
     {
         type: "computer" as OpponentType,
@@ -89,7 +90,8 @@ const rings: string[] = ["inset-0", "inset-[12.5%]", "inset-1/4", "inset-[37.5%]
 
 const ringsEl = ref<HTMLElement | null>(null);
 const inviteEl = ref<HTMLElement | null>(null);
-const opponentType = ref<OpponentType>(route.query.opponent === "friend" ? "friend" : "local");
+const requestedOpponentType = computed<OpponentType>(() => (route.query.opponent === "friend" ? "friend" : "anybody"));
+const opponentType = ref<OpponentType>(requestedOpponentType.value);
 const opponent = computed(() => opponents.find((option) => option.type === opponentType.value)!);
 const variant = ref(variants[0]!);
 const side = ref<SideChoice>("random");
@@ -97,7 +99,7 @@ const speedType = ref<string>("unlimited");
 const customMinutes = ref<number>(30);
 const customIncrement = ref<number>(0);
 
-const speedOptions = [
+const allSpeedOptions = [
     ...speeds.map(({ category, timeControl }) => {
         const name: string = formatTimeControl(timeControl);
         return { type: name, name, note: category, icon: null, class: "col-span-2" };
@@ -105,6 +107,13 @@ const speedOptions = [
     { type: "unlimited", name: "Unlimited", note: "No clock", icon: markRaw(Stopwatch), class: "col-span-3" },
     { type: "custom", name: "Custom", note: "Your own time", icon: markRaw(SlidersH), class: "col-span-3" },
 ];
+const speedOptions = computed(() =>
+    opponentType.value === "anybody"
+        ? allSpeedOptions
+              .filter(({ type }) => type !== "unlimited")
+              .map((option) => (option.type === "custom" ? { ...option, class: "col-span-6" } : option))
+        : allSpeedOptions,
+);
 const timeControl = computed<TimeControl | null>(() => {
     if (speedType.value === "custom") {
         return { initial: customMinutes.value * 60, increment: customIncrement.value };
@@ -113,7 +122,7 @@ const timeControl = computed<TimeControl | null>(() => {
     return speeds.find((speed) => formatTimeControl(speed.timeControl) === speedType.value)?.timeControl ?? null;
 });
 
-const isWaiting = computed<boolean>(() => invitedGameId.value !== null);
+const isWaiting = computed<boolean>(() => invitedGameId.value !== null || isSearching.value);
 const inviteLink = computed<string>(() => `${requestUrl.origin}/games/${invitedGameId.value}`);
 const isCopied = ref<boolean>(false);
 let copiedTimeout: ReturnType<typeof setTimeout> | undefined;
@@ -121,6 +130,8 @@ let copiedTimeout: ReturnType<typeof setTimeout> | undefined;
 const createGame = async (): Promise<void> => {
     if (opponent.value.type === "friend") {
         await createOnlineGame(variant.value.type, timeControl.value, side.value);
+    } else if (opponent.value.type === "anybody" && timeControl.value) {
+        await search({ variant: variant.value.type, timeControl: timeControl.value });
     } else {
         await createLocalGame(variant.value.type, timeControl.value);
     }
@@ -148,6 +159,26 @@ watch(
     { flush: "post" },
 );
 
+watch(
+    isSearching,
+    (isStarted) => {
+        if (isStarted) inviteEl.value?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    },
+    { flush: "post" },
+);
+
+watch(requestedOpponentType, (type) => {
+    if (!isWaiting.value) opponentType.value = type;
+});
+
+watch(
+    speedOptions,
+    (options) => {
+        if (!options.some(({ type }) => type === speedType.value)) speedType.value = "5+0";
+    },
+    { immediate: true },
+);
+
 onBeforeUnmount(() => {
     clearTimeout(copiedTimeout);
 });
@@ -159,10 +190,10 @@ useAnimations(ringsEl, () => {
 
 <template>
     <div
-        class="mx-auto grid min-h-full w-full max-w-370 grid-rows-[auto_1fr] gap-5 p-4 lg:p-6 xl:grid-cols-[26rem_minmax(0,1fr)] xl:grid-rows-[1fr]"
+        class="mx-auto grid min-h-full w-full max-w-370 grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto] gap-5 p-4 lg:p-6 xl:grid-cols-[26rem_minmax(0,1fr)] xl:grid-rows-[1fr_auto]"
     >
         <Card
-            class="border-surface-800 border"
+            class="border-surface-800 border xl:row-span-2"
             :pt="{ body: { class: 'flex-1' }, content: { class: 'flex flex-1 flex-col gap-6' } }"
         >
             <template #title>
@@ -277,6 +308,10 @@ useAnimations(ringsEl, () => {
                     >The game could not be created. Try again in a moment.</Message
                 >
 
+                <Message v-if="hasSearchError" severity="error"
+                    >The search could not start. Try again in a moment.</Message
+                >
+
                 <Button
                     size="large"
                     fluid
@@ -295,7 +330,7 @@ useAnimations(ringsEl, () => {
             class="border-surface-800 overflow-hidden border"
             :pt="{
                 body: { class: 'flex-1' },
-                content: { class: 'relative grid min-h-96 flex-1 place-items-center xl:min-h-128' },
+                content: { class: 'relative grid min-h-96 flex-1 place-items-center' },
             }"
         >
             <template #content>
@@ -317,7 +352,22 @@ useAnimations(ringsEl, () => {
                     <span class="bg-primary/15 text-primary grid size-16 place-items-center rounded-full">
                         <component :is="opponent.icon" class="size-7!" />
                     </span>
-                    <template v-if="isWaiting">
+                    <template v-if="isSearching">
+                        <h2 class="text-xl font-semibold text-white">Looking for an opponent</h2>
+                        <div class="flex flex-wrap justify-center gap-2">
+                            <Tag severity="secondary">{{ variant.name }}</Tag>
+                            <Tag severity="info">
+                                <Stopwatch />
+                                {{ formatTimeControl(timeControl) }}
+                            </Tag>
+                        </div>
+                        <p class="text-surface-300 flex items-center gap-2.5">
+                            <span class="bg-primary-400 size-2 shrink-0 rounded-full motion-safe:animate-pulse"></span>
+                            The game starts as soon as we find one
+                        </p>
+                        <Button severity="secondary" variant="outlined" @click="stopSearching">Cancel</Button>
+                    </template>
+                    <template v-else-if="isWaiting">
                         <h2 class="text-xl font-semibold text-white">Send this link to your friend</h2>
                         <InputGroup>
                             <InputText :modelValue="inviteLink" readonly aria-label="Invite link" />
@@ -347,5 +397,6 @@ useAnimations(ringsEl, () => {
                 </div>
             </template>
         </Card>
+        <LobbyCard :is-disabled="isWaiting" />
     </div>
 </template>
