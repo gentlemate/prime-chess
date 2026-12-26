@@ -111,7 +111,7 @@ watch(
             :collapsible="isCompact ? 'offcanvas' : 'icon'"
             :overlay="isCompact"
             iconWidth="calc(3.5rem + 1px)"
-            :class="['[--p-sidebar-menu-button-icon-only-width:2.5rem]', { 'max-lg:hidden': !isReady }]"
+            :class="['[--p-sidebar-menu-button-icon-only-width:2.5rem]', { 'max-lg:hidden!': !isReady }]"
         >
             <SidebarSpacer />
             <SidebarAside>
