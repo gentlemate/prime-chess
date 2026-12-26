@@ -7,7 +7,7 @@ definePageMeta({
     middleware: "game-exists",
 });
 
-const game = reactive(useChessLocal());
+const game = reactive(useLocalGame());
 const { confirmDiscard } = useLeaveGame();
 </script>
 

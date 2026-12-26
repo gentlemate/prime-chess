@@ -1,7 +1,7 @@
 import type { ClockState, PromotionPiece } from "@primechess/types";
 import type { UnwrapNestedRefs } from "vue";
 
-type ChessCore = UnwrapNestedRefs<ReturnType<typeof useChessCore>>;
+type ChessCore = UnwrapNestedRefs<ReturnType<typeof useGameCore>>;
 
 export type ReceivedClock = ClockState & { receivedAt: number };
 

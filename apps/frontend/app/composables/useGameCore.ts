@@ -20,7 +20,7 @@ import {
     type Squares,
 } from "@primechess/chess-lib";
 
-export function useChessCore(state: GameState | null = null) {
+export function useGameCore(state: GameState | null = null) {
     const { isChessboardSpinAutomatic } = useSettings();
 
     // Game

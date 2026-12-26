@@ -4,9 +4,9 @@ import { ApiError, ApiService } from "~/services/ApiService";
 import { RealtimeService } from "~/services/RealtimeService";
 import type { ReceivedClock } from "~/types/ChessGame";
 
-export function useChessOnline(gameId: string) {
+export function useOnlineGame(gameId: string) {
     const store = useChessStore();
-    const core = useChessCore();
+    const core = useGameCore();
 
     let unsubscribe: (() => void) | null = null;
     const playerIndex = ref<number | undefined>(undefined);

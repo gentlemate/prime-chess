@@ -1,9 +1,9 @@
 import type { Move } from "@primechess/chess-lib";
 import type { GameOutcome, PromotionPiece } from "@primechess/types";
 
-export function useChessLocal() {
+export function useLocalGame() {
     const store = useChessStore();
-    const core = useChessCore(store.game?.state ?? null);
+    const core = useGameCore(store.game?.state ?? null);
 
     onMounted(() => {
         if (core.fen.value) {

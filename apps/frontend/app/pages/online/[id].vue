@@ -6,7 +6,7 @@ definePageMeta({ title: "Online game" });
 const route = useRoute();
 const gameId: string = route.params.id as string;
 
-const game = reactive(useChessOnline(gameId));
+const game = reactive(useOnlineGame(gameId));
 const { confirmResign } = useLeaveGame();
 </script>
 
