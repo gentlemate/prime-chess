@@ -9,6 +9,7 @@ import { chess, type Chess, type HistoryEntry } from "@primechess/chess-lib";
 import {
     ChessVariant,
     getSpeedCategory,
+    type ChatMessage,
     type GameEvent,
     type GameOutcome,
     type GameSession,
@@ -24,6 +25,9 @@ import {
 
 const idleLimit = 24 * 60 * 60 * 1000;
 const liveGameCount = 3;
+const messageLimit = 100;
+const floodLimit = 5;
+const floodPeriod = 10 * 1000;
 
 export class GameService {
     private games = new Map<string, Game>();
@@ -184,6 +188,32 @@ export class GameService {
         this.broadcast(game, { event: "update", session: this.getSession(game) });
     }
 
+    async sendMessage(gameId: string, identity: Identity, text: string): Promise<ChatMessage> {
+        const game = await this.find(gameId);
+        const playerIndex = this.getPlayerIndex(game, identity);
+
+        if (playerIndex === -1) throw new Exception("Not a player of this game", { status: 403 });
+        if (!this.hasStarted(game)) throw new Exception("Game has not started", { status: 409 });
+
+        const now = Date.now();
+        const recentCount = game.messages.filter(
+            (message) => message.playerIndex === playerIndex && now - Date.parse(message.sentAt) < floodPeriod,
+        ).length;
+        if (recentCount >= floodLimit) throw new Exception("Too many messages", { status: 429 });
+
+        const message: ChatMessage = {
+            id: crypto.randomUUID(),
+            playerIndex,
+            text,
+            sentAt: new Date(now).toISOString(),
+        };
+
+        game.messages = [...game.messages, message].slice(-messageLimit);
+        this.transport.sendToPlayers(game.id, { event: "message", message });
+
+        return message;
+    }
+
     async getRole(gameId: string, identity: Identity): Promise<"player" | "spectator" | null> {
         const game = this.games.get(gameId) ?? (await this.load(gameId));
         if (!game) return null;
@@ -302,6 +332,7 @@ export class GameService {
                 : null,
             rematchOfferIndex: null,
             rematchGameId: null,
+            messages: [],
             moveTimes: moves.map(({ time }) => time),
             saving: Promise.resolve(),
             lastActivityAt: Date.now(),
@@ -371,6 +402,7 @@ export class GameService {
             drawOfferIndex: null,
             rematchOfferIndex: null,
             rematchGameId: null,
+            messages: [],
             outcome: null,
             isPublic,
             ratingCategory: null,
@@ -423,6 +455,7 @@ export class GameService {
             playerIndex,
             state: this.getState(game),
             session: this.getSession(game),
+            messages: playerIndex === null ? [] : game.messages,
         };
     }
 

@@ -1,4 +1,4 @@
-import type { ChessVariant, Account, Move, OnlineGame, SideChoice, TimeControl } from "@primechess/types";
+import type { ChatMessage, ChessVariant, Account, Move, OnlineGame, SideChoice, TimeControl } from "@primechess/types";
 import type { AccountDetails, Credentials } from "~/types/Credentials";
 
 interface FieldError {
@@ -77,5 +77,9 @@ export class ApiService {
 
     static async declineRematch(gameId: string): Promise<void> {
         await this.request("POST", `/games/${gameId}/rematch/decline`);
+    }
+
+    static sendMessage(gameId: string, text: string): Promise<ChatMessage> {
+        return this.request("POST", `/games/${gameId}/messages`, { text });
     }
 }

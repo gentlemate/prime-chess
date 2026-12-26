@@ -1,6 +1,6 @@
 import type { Chess } from "@primechess/chess-lib";
 import type { GameClock } from "#services/game_clock";
-import type { ChessVariant, GameOutcome, Move, SpeedCategory, TimeControl } from "@primechess/types";
+import type { ChatMessage, ChessVariant, GameOutcome, Move, SpeedCategory, TimeControl } from "@primechess/types";
 
 export interface Identity {
     userId: number | null;
@@ -23,6 +23,7 @@ export interface Game {
     drawOfferIndex: number | null;
     rematchOfferIndex: number | null;
     rematchGameId: string | null;
+    messages: ChatMessage[];
     outcome: GameOutcome | null;
     isPublic: boolean;
     ratingCategory: SpeedCategory | null;

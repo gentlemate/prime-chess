@@ -42,6 +42,20 @@ const pastMoveLabel = computed<string | null>(() => {
     return isLastMove.value || !algebraic ? null : getMoveLabel(algebraic, halfmoveIndex);
 });
 
+const activeTab = ref<string>("moves");
+const isChatMuted = ref<boolean>(false);
+const seenMessageCount = ref<number>(0);
+const receivedMessageCount = computed<number>(
+    () => props.game.messages?.filter((message) => message.playerIndex !== props.playerIndex).length ?? 0,
+);
+const unreadCount = computed<number>(() =>
+    isChatMuted.value ? 0 : receivedMessageCount.value - seenMessageCount.value,
+);
+
+watch([receivedMessageCount, activeTab], ([count, tab]) => {
+    if (tab === "chat") seenMessageCount.value = count;
+});
+
 const ratingChange = computed<number | null>(() =>
     props.playerIndex === undefined ? null : (props.game.ratingChanges?.[props.playerIndex] ?? null),
 );
@@ -117,16 +131,37 @@ onBeforeUnmount(() => {
                 class="border-surface-800 min-h-40 border lg:min-h-0 lg:flex-1"
                 :pt="{ body: { class: 'min-h-0 flex-1' }, content: { class: 'flex min-h-0 flex-1 flex-col' } }"
             >
-                <template #title><h2>Moves</h2></template>
+                <template v-if="!game.canChat" #title><h2>Moves</h2></template>
                 <template #content>
-                    <MoveHistory
-                        v-if="game.algebraicMoves.length > 0"
-                        class="min-h-0 flex-1 max-lg:max-h-60"
-                        :algebraic-moves="game.algebraicMoves"
-                        :active-halfmove-index="game.activeHalfmoveIndex"
-                        @go-to-move="game.goToMove"
-                    />
-                    <p v-else class="text-surface-400 text-sm">No moves yet. White starts.</p>
+                    <Tabs
+                        v-if="game.canChat"
+                        v-model:value="activeTab"
+                        lazy
+                        :show-navigators="false"
+                        class="min-h-0 flex-1"
+                    >
+                        <TabList class="mb-3 shrink-0">
+                            <Tab value="moves">Moves</Tab>
+                            <Tab value="chat" class="flex items-center gap-2">
+                                Chat
+                                <Badge v-if="unreadCount > 0" :value="unreadCount" size="small" />
+                            </Tab>
+                        </TabList>
+                        <TabPanels class="flex min-h-0 flex-1 flex-col p-0!">
+                            <TabPanel value="moves" class="flex min-h-0 flex-1 flex-col">
+                                <GameMoves :game="game" />
+                            </TabPanel>
+                            <TabPanel value="chat" class="flex min-h-0 flex-1 flex-col">
+                                <GameChat
+                                    v-model:is-muted="isChatMuted"
+                                    :messages="game.messages ?? []"
+                                    :player-index="playerIndex"
+                                    :send="game.sendMessage!"
+                                />
+                            </TabPanel>
+                        </TabPanels>
+                    </Tabs>
+                    <GameMoves v-else :game="game" />
                 </template>
             </Card>
 

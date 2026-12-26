@@ -24,6 +24,12 @@ export const matchRequestValidator = vine.compile(
     }),
 );
 
+export const messageValidator = vine.compile(
+    vine.object({
+        text: vine.string().trim().minLength(1).maxLength(200),
+    }),
+);
+
 const square = () => vine.string().regex(/^[a-z]\d{1,2}$/);
 
 export const moveValidator = vine.compile(

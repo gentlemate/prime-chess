@@ -109,14 +109,16 @@ test.group("Realtime", () => {
         assert.isTrue(await listen(sockets[1], first));
     });
 
-    test("let spectators follow a game", async ({ client, assert, cleanup }) => {
+    test("let spectators follow a game without the chat", async ({ client, assert, cleanup }) => {
         const { gameId, cookie } = await guestCookies(client);
         await post(client, `/games/${gameId}/join`, black);
         const [player, spectator] = [connect(cookie), connect()];
+        const spectatorEvents: string[] = [];
         cleanup(() => {
             player.disconnect();
             spectator.disconnect();
         });
+        spectator.on("game:event", (_, { event }: GameEvent) => spectatorEvents.push(event));
 
         assert.isTrue(await listen(player, gameId));
         const counts: number[] = [];
@@ -125,9 +127,15 @@ test.group("Realtime", () => {
         });
         assert.isTrue(await listen(spectator, gameId));
 
+        const message = waitFor(player, gameId, "message");
+        await post(client, `/games/${gameId}/messages`, black, { text: " Good luck " });
+        const received = await message;
+        assert.isTrue(received.event === "message" && received.message.text === "Good luck");
+
         const update = waitFor(spectator, gameId, "update");
         await post(client, `/games/${gameId}/resign`, black);
         await update;
+        assert.notInclude(spectatorEvents, "message");
 
         const isLeft = new Promise<void>((resolve) => {
             player.on("game:event", (_, event: GameEvent) => {

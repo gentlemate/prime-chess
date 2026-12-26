@@ -32,3 +32,4 @@ router.post("/games/:id/draw", [GamesController, "offerDraw"]);
 router.post("/games/:id/draw/decline", [GamesController, "declineDraw"]);
 router.post("/games/:id/rematch", [GamesController, "offerRematch"]);
 router.post("/games/:id/rematch/decline", [GamesController, "declineRematch"]);
+router.post("/games/:id/messages", [GamesController, "sendMessage"]);

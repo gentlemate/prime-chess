@@ -1,4 +1,4 @@
-import type { ClockState, PromotionPiece } from "@primechess/types";
+import type { ChatMessage, ClockState, PromotionPiece } from "@primechess/types";
 import type { UnwrapNestedRefs } from "vue";
 
 type ChessCore = UnwrapNestedRefs<ReturnType<typeof useGameCore>>;
@@ -13,6 +13,9 @@ export type ChessGame = Omit<ChessCore, "tryMove" | "cancelLastMove"> & {
     isReview?: boolean;
     isSpectating?: boolean;
     spectatorCount?: number;
+    messages?: ChatMessage[];
+    sendMessage?: (text: string) => Promise<boolean>;
+    canChat?: boolean;
     isRated?: boolean;
     playerNames?: (string | null)[];
     playerRatings?: (number | null)[];

@@ -10,7 +10,7 @@ import { GameRepository } from "#services/game_repository";
 import type { Identity } from "../../app/types/game.js";
 import { black, createGame, createUser, play, post, startGame, white } from "../helpers.js";
 
-const restart = () => new GameService(new GameRepository(ratings), { broadcast: () => {} });
+const restart = () => new GameService(new GameRepository(ratings), { broadcast: () => {}, sendToPlayers: () => {} });
 
 const named = (username: string | null) => ({ username, rating: null, ratingChange: null });
 

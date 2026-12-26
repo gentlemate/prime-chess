@@ -1,5 +1,5 @@
 import type { Move } from "@primechess/chess-lib";
-import type { GameEvent, GameSession, PromotionPiece } from "@primechess/types";
+import type { ChatMessage, GameEvent, GameSession, PromotionPiece } from "@primechess/types";
 import { ApiError, ApiService } from "~/services/ApiService";
 import { RealtimeService } from "~/services/RealtimeService";
 import type { ReceivedClock } from "~/types/ChessGame";
@@ -12,6 +12,7 @@ export function useOnlineGame(gameId: string) {
     const playerIndex = ref<number | undefined>(undefined);
     const session = ref<GameSession | null>(null);
     const clock = ref<ReceivedClock | null>(null);
+    const messages = ref<ChatMessage[]>([]);
     const spectatorCount = ref<number>(0);
     const isMissing = ref<boolean>(false);
 
@@ -27,6 +28,7 @@ export function useOnlineGame(gameId: string) {
     const isRated = computed<boolean>(() => session.value?.isRated === true);
     const isPlayer = computed<boolean>(() => playerIndex.value !== undefined);
     const isSpectating = computed<boolean>(() => session.value !== null && !isPlayer.value);
+    const canChat = computed<boolean>(() => isPlayer.value && session.value?.hasStarted === true);
     const isWaiting = computed<boolean>(() => session.value?.hasStarted === false);
     const isPlaying = computed<boolean>(
         () => isPlayer.value && session.value?.hasStarted === true && core.status.value.state === "ongoing",
@@ -89,6 +91,11 @@ export function useOnlineGame(gameId: string) {
     });
 
     function receiveEvent(data: GameEvent): void {
+        if (data.event === "message") {
+            addMessages([data.message]);
+            return;
+        }
+
         if (data.event === "spectators") {
             spectatorCount.value = data.count;
             return;
@@ -109,6 +116,7 @@ export function useOnlineGame(gameId: string) {
             playerIndex.value = data.playerIndex ?? undefined;
             if (!isUpToDate) core.loadState(data.state);
             applySession(data.session);
+            addMessages(data.messages);
             if (isPlayer.value) store.storeGame("online", { id: data.gameId, state: data.state });
         } finally {
             isLoaded = true;
@@ -138,6 +146,13 @@ export function useOnlineGame(gameId: string) {
         }
     }
 
+    function addMessages(received: ChatMessage[]): void {
+        const known = new Set<string>(messages.value.map(({ id }) => id));
+        messages.value = [...messages.value, ...received.filter(({ id }) => !known.has(id))].sort((a, b) =>
+            a.sentAt.localeCompare(b.sentAt),
+        );
+    }
+
     function applySession(data: GameSession): void {
         const isRematchStarting: boolean = session.value?.rematchGameId === null && data.rematchGameId !== null;
         session.value = data;
@@ -148,7 +163,7 @@ export function useOnlineGame(gameId: string) {
     }
 
     function applyEvent(data: GameEvent): void {
-        if (data.event === "spectators") return;
+        if (data.event === "message" || data.event === "spectators") return;
 
         if (data.event !== "move") {
             applySession(data.session);
@@ -167,6 +182,16 @@ export function useOnlineGame(gameId: string) {
         const move: Move | null = core.tryMove(data.move.from, data.move.to, data.move.promotion);
         if (move && isPlayer.value) store.storeMove(move);
         applySession(data.session);
+    }
+
+    async function sendMessage(text: string): Promise<boolean> {
+        try {
+            addMessages([await ApiService.sendMessage(gameId, text)]);
+            return true;
+        } catch (error) {
+            console.error("Failed to send the message.", error);
+            return false;
+        }
     }
 
     async function act(action: Promise<void>): Promise<void> {
@@ -190,6 +215,9 @@ export function useOnlineGame(gameId: string) {
         isPlaying,
         isSpectating,
         spectatorCount,
+        messages,
+        canChat,
+        sendMessage,
         canRematch,
         rematchGameId,
         isRematchOffered,

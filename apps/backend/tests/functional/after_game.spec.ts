@@ -1,7 +1,7 @@
 import { test } from "@japa/runner";
 import games from "#services/games";
 import testUtils from "@adonisjs/core/services/test_utils";
-import { black, createUser, post, startGame, stranger, white } from "../helpers.js";
+import { black, createGame, createUser, post, startGame, stranger, white } from "../helpers.js";
 
 test.group("Rematch", (group) => {
     group.each.setup(() => testUtils.db().truncate());
@@ -58,5 +58,42 @@ test.group("Rematch", (group) => {
             session.players.map((player) => player!.rating),
             [1200, 1200],
         );
+    });
+});
+
+test.group("Chat", (group) => {
+    group.each.setup(() => testUtils.db().truncate());
+
+    test("keep the messages for the players only", async ({ client, assert }) => {
+        const gameId = await startGame(client);
+        const sent = await post(client, `/games/${gameId}/messages`, black, { text: "  <b>Hello</b>  " });
+        const refused = await post(client, `/games/${gameId}/messages`, stranger, { text: "Hello" });
+        const player = await post(client, `/games/${gameId}/join`, white);
+        const spectator = await post(client, `/games/${gameId}/join`, stranger);
+
+        sent.assertStatus(200);
+        refused.assertStatus(403);
+        assert.containsSubset(player.body().messages, [{ playerIndex: 1, text: "<b>Hello</b>" }]);
+        assert.isNull(spectator.body().playerIndex);
+        assert.deepEqual(spectator.body().messages, []);
+    });
+
+    test("refuse invalid, early and too frequent messages", async ({ client, assert }) => {
+        const waitingId = await createGame(client);
+        const early = await post(client, `/games/${waitingId}/messages`, white, { text: "Hello" });
+        const gameId = await startGame(client);
+        const empty = await post(client, `/games/${gameId}/messages`, white, { text: "   " });
+        const long = await post(client, `/games/${gameId}/messages`, white, { text: "a".repeat(201) });
+        const statuses: number[] = [];
+
+        for (let index = 0; index < 6; index++) {
+            const response = await post(client, `/games/${gameId}/messages`, white, { text: `Hello ${index}` });
+            statuses.push(response.status());
+        }
+
+        early.assertStatus(409);
+        empty.assertStatus(422);
+        long.assertStatus(422);
+        assert.deepEqual(statuses, [200, 200, 200, 200, 200, 429]);
     });
 });

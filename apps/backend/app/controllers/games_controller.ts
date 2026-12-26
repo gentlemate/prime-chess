@@ -1,7 +1,7 @@
 import games from "#services/games";
 import { ensureIdentity } from "#services/identity";
 import type { HttpContext } from "@adonisjs/core/http";
-import { createGameValidator, moveValidator } from "#validators/game";
+import { createGameValidator, messageValidator, moveValidator } from "#validators/game";
 
 export default class GamesController {
     async create(ctx: HttpContext) {
@@ -40,5 +40,11 @@ export default class GamesController {
 
     async declineRematch({ params, identity }: HttpContext) {
         return games.declineRematch(params.id, identity);
+    }
+
+    async sendMessage({ params, identity, request }: HttpContext) {
+        const { text } = await request.validateUsing(messageValidator);
+
+        return games.sendMessage(params.id, identity, text);
     }
 }
