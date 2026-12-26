@@ -15,6 +15,7 @@ import {
     type GameStatus,
     type HistoryEntry,
     type LegalMoves,
+    type Material,
     type Move,
     type Player,
     type Squares,
@@ -45,6 +46,7 @@ export function useGameCore(state: GameState | null = null) {
     const checkedSquare = computed<string | null>(
         () => history.value[activeHalfmoveIndex.value]?.checkedSquare ?? null,
     );
+    const material = computed<Material>(() => game.value.getMaterial(activeHalfmoveIndex.value));
 
     // Board
     const board = ref<Chessboard>(game.value.getChessboard());
@@ -200,6 +202,7 @@ export function useGameCore(state: GameState | null = null) {
         fen,
         activeMove,
         checkedSquare,
+        material,
         squares,
         rows,
         columns,

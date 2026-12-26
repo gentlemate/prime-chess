@@ -32,6 +32,8 @@ const sides = computed(() => {
         severity: clocks.value[index]?.severity ?? "success",
         isActive: !result.value && index === props.game.activePlayerIndex,
         isYou: index === props.playerIndex,
+        capturedPieces: props.game.material[colors[index]!]?.capturedPieces ?? [],
+        advantage: props.game.material[colors[index]!]?.advantage ?? 0,
     }));
 });
 
