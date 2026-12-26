@@ -11,6 +11,8 @@ export type ChessGame = Omit<ChessCore, "tryMove" | "cancelLastMove"> & {
     clock?: ReceivedClock | null;
     isWaiting?: boolean;
     isReview?: boolean;
+    isSpectating?: boolean;
+    spectatorCount?: number;
     isRated?: boolean;
     playerNames?: (string | null)[];
     playerRatings?: (number | null)[];

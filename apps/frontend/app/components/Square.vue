@@ -58,7 +58,7 @@ watch(
 
         draggable = Draggable.create(element, {
             type: "x,y",
-            bounds: element.closest<HTMLElement>("#chessboard"),
+            bounds: element.closest<HTMLElement>("[data-chessboard]"),
             onDragStart() {
                 emit("dragStart", props.name);
             },

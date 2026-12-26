@@ -9,9 +9,11 @@ import { chess, type Chess, type HistoryEntry } from "@primechess/chess-lib";
 import {
     ChessVariant,
     getSpeedCategory,
+    type GameEvent,
     type GameOutcome,
     type GameSession,
     type GameState,
+    type LiveGame,
     type Move,
     type OnlineGame,
     type PlayedMove,
@@ -21,16 +23,19 @@ import {
 } from "@primechess/types";
 
 const idleLimit = 24 * 60 * 60 * 1000;
+const liveGameCount = 3;
 
 export class GameService {
     private games = new Map<string, Game>();
     private loadings = new Map<string, Promise<Game | null>>();
     private repository: GameRepository;
     private transport: GameTransport;
+    private onPublicChange: () => void;
 
-    constructor(repository: GameRepository, transport: GameTransport) {
+    constructor(repository: GameRepository, transport: GameTransport, onPublicChange: () => void = () => {}) {
         this.repository = repository;
         this.transport = transport;
+        this.onPublicChange = onPublicChange;
     }
 
     async create(
@@ -56,7 +61,7 @@ export class GameService {
         const players = opponents.map((identity) => this.toPlayer(identity));
         if (this.pickPlayerIndex("random") === 1) players.reverse();
 
-        const game = this.start(variant, timeControl, players);
+        const game = this.start(variant, timeControl, players, true);
         if (isRated) await this.setRatings(game);
         await this.save(game);
 
@@ -77,11 +82,11 @@ export class GameService {
         if (playerIndex !== -1) return this.serialize(game, playerIndex);
 
         const freeIndex = game.players.indexOf(null);
-        if (freeIndex === -1) throw new Exception("Game is full", { status: 403 });
+        if (freeIndex === -1) return this.serialize(game, null);
 
         game.players[freeIndex] = this.toPlayer(identity);
         game.lastActivityAt = Date.now();
-        this.transport.broadcast(game.id, { event: "player-joined", session: this.getSession(game) });
+        this.broadcast(game, { event: "player-joined", session: this.getSession(game) });
         await this.save(game);
 
         return this.serialize(game, freeIndex);
@@ -108,7 +113,7 @@ export class GameService {
             ply: game.chess.getHistory().length - 1,
         };
 
-        this.transport.broadcast(game.id, { event: "move", ...playedMove, session: this.getSession(game) });
+        this.broadcast(game, { event: "move", ...playedMove, session: this.getSession(game) });
         await this.save(game);
 
         return playedMove;
@@ -140,10 +145,34 @@ export class GameService {
         return this.getSession(game);
     }
 
-    async isPlayer(gameId: string, identity: Identity): Promise<boolean> {
+    async getRole(gameId: string, identity: Identity): Promise<"player" | "spectator" | null> {
         const game = this.games.get(gameId) ?? (await this.load(gameId));
+        if (!game) return null;
+        if (this.getPlayerIndex(game, identity) !== -1) return "player";
 
-        return game !== null && this.getPlayerIndex(game, identity) !== -1;
+        return this.hasStarted(game) ? "spectator" : null;
+    }
+
+    getLiveGames(): LiveGame[] {
+        return [...this.games.values()]
+            .filter((game) => game.isPublic && game.moveTimes.length > 0 && !this.isOver(game))
+            .sort((first, second) => this.getAverageRating(second) - this.getAverageRating(first))
+            .slice(0, liveGameCount)
+            .map((game) => {
+                const { fen, move } = game.chess.getHistory().at(-1)!;
+                const { players, clock, isRated } = this.getSession(game);
+
+                return {
+                    id: game.id,
+                    variant: game.variant,
+                    timeControl: game.timeControl,
+                    isRated,
+                    fen,
+                    lastMove: { from: move!.fromSquare, to: move!.toSquare },
+                    players: players.map((player) => player!),
+                    clock,
+                };
+            });
     }
 
     async cleanUp(now: number = Date.now()): Promise<void> {
@@ -177,6 +206,11 @@ export class GameService {
         return { game, playerIndex };
     }
 
+    private broadcast(game: Game, event: GameEvent): void {
+        this.transport.broadcast(game.id, event);
+        if (game.isPublic) this.onPublicChange();
+    }
+
     private async setRatings(game: Game): Promise<void> {
         const category = getSpeedCategory(game.timeControl!);
 
@@ -184,6 +218,10 @@ export class GameService {
         game.ratings = await Promise.all(
             game.players.map((player) => this.repository.findRating(player!.userId!, category)),
         );
+    }
+
+    private getAverageRating({ ratings }: Game): number {
+        return ratings.reduce<number>((sum, rating) => sum + (rating ?? 0), 0) / ratings.length;
     }
 
     private load(gameId: string): Promise<Game | null> {
@@ -234,7 +272,7 @@ export class GameService {
 
                 game.ratings = updates.map(({ value }) => value);
                 game.ratingChanges = updates.map(({ change }) => change);
-                this.transport.broadcast(game.id, { event: "update", session: this.getSession(game) });
+                this.broadcast(game, { event: "update", session: this.getSession(game) });
             })
             .catch((error) => logger.error({ err: error, gameId: game.id }, "Failed to save the game"));
 
@@ -262,11 +300,16 @@ export class GameService {
     private async setDrawOffer(game: Game, playerIndex: number | null): Promise<void> {
         game.drawOfferIndex = playerIndex;
         game.lastActivityAt = Date.now();
-        this.transport.broadcast(game.id, { event: "update", session: this.getSession(game) });
+        this.broadcast(game, { event: "update", session: this.getSession(game) });
         await this.save(game);
     }
 
-    private start(variant: ChessVariant, timeControl: TimeControl | null, players: (Identity | null)[]): Game {
+    private start(
+        variant: ChessVariant,
+        timeControl: TimeControl | null,
+        players: (Identity | null)[],
+        isPublic: boolean = false,
+    ): Game {
         const game: Game = {
             id: crypto.randomUUID(),
             variant,
@@ -276,6 +319,7 @@ export class GameService {
             clock: timeControl ? new GameClock(timeControl, () => this.checkClock(game)) : null,
             drawOfferIndex: null,
             outcome: null,
+            isPublic,
             ratingCategory: null,
             ratings: [null, null],
             ratingChanges: [null, null],
@@ -320,8 +364,13 @@ export class GameService {
         );
     }
 
-    private serialize(game: Game, playerIndex: number): OnlineGame {
-        return { gameId: game.id, playerIndex, state: this.getState(game), session: this.getSession(game) };
+    private serialize(game: Game, playerIndex: number | null): OnlineGame {
+        return {
+            gameId: game.id,
+            playerIndex,
+            state: this.getState(game),
+            session: this.getSession(game),
+        };
     }
 
     private getState(game: Game): GameState {

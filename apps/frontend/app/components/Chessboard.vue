@@ -141,7 +141,7 @@ const onDragEnd = (from: string, to: string | null): void => {
 </script>
 
 <template>
-    <div id="chessboard" ref="boardEl" class="relative isolate grid aspect-square h-full w-full" :style="gridStyle">
+    <div data-chessboard ref="boardEl" class="relative isolate grid aspect-square h-full w-full" :style="gridStyle">
         <template v-for="(row, y) in rows" :key="row">
             <template v-for="(column, x) in columns" :key="column">
                 <Square

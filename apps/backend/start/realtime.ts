@@ -1,4 +1,4 @@
-import games, { lobbyRoom, matchmaking } from "#services/games";
+import games, { liveRoom, lobbyRoom, matchmaking } from "#services/games";
 import realtime from "#services/realtime";
 import app from "@adonisjs/core/services/app";
 import type { Identity } from "../app/types/game.js";
@@ -6,7 +6,7 @@ import logger from "@adonisjs/core/services/logger";
 import server from "@adonisjs/core/services/server";
 import { ServerResponse, type IncomingMessage } from "node:http";
 import { ChessVariant, type MatchRequest } from "@primechess/types";
-import { getGameRoom } from "#services/game_transport";
+import { getGameRoom, getSpectatorsRoom } from "#services/game_transport";
 import { matchRequestValidator } from "#validators/game";
 import IdentityMiddleware from "#middleware/identity_middleware";
 import InitializeAuthMiddleware from "@adonisjs/auth/initialize_auth_middleware";
@@ -38,18 +38,49 @@ realtime.use(async (socket, next) => {
     }
 });
 
+const spectatorsPrefix = getSpectatorsRoom("");
+
+const countSpectators = (gameId: string): number =>
+    realtime.of("/").adapter.rooms.get(getSpectatorsRoom(gameId))?.size ?? 0;
+
+const announceSpectators = (room: string): void => {
+    if (!room.startsWith(spectatorsPrefix)) return;
+
+    const gameId = room.slice(spectatorsPrefix.length);
+    realtime.to(getGameRoom(gameId)).emit("game:event", gameId, {
+        event: "spectators",
+        count: countSpectators(gameId),
+    });
+};
+
+realtime.of("/").adapter.on("join-room", announceSpectators);
+realtime.of("/").adapter.on("leave-room", announceSpectators);
+
 realtime.on("connection", (socket) => {
     socket.on("game:listen", async (gameId, respond) => {
         if (typeof gameId !== "string" || typeof respond !== "function") return;
 
         try {
-            const isPlayer = await games.isPlayer(gameId, socket.data.identity);
-            if (isPlayer) await socket.join(getGameRoom(gameId));
-            respond(isPlayer);
+            const role = await games.getRole(gameId, socket.data.identity);
+
+            if (role) {
+                await socket.join(
+                    role === "player" ? getGameRoom(gameId) : [getGameRoom(gameId), getSpectatorsRoom(gameId)],
+                );
+                socket.emit("game:event", gameId, { event: "spectators", count: countSpectators(gameId) });
+            }
+
+            respond(role !== null);
         } catch (error) {
             logger.error({ err: error, gameId }, "Failed to listen to a game");
             respond(false);
         }
+    });
+
+    socket.on("game:leave", async (gameId) => {
+        if (typeof gameId !== "string") return;
+
+        await Promise.all([getGameRoom, getSpectatorsRoom].map((getRoom) => socket.leave(getRoom(gameId))));
     });
 
     socket.on("lobby:listen", async (respond) => {
@@ -77,7 +108,15 @@ realtime.on("connection", (socket) => {
         }
     });
 
+    socket.on("live:listen", async (respond) => {
+        if (typeof respond !== "function") return;
+
+        await socket.join(liveRoom);
+        respond(games.getLiveGames());
+    });
+
     socket.on("lobby:leave", () => socket.leave(lobbyRoom));
+    socket.on("live:leave", () => socket.leave(liveRoom));
 
     socket.on("matchmaking:search", async (data, respond) => {
         if (typeof respond !== "function") return;

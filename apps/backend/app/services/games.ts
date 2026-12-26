@@ -7,6 +7,11 @@ import { SocketTransport } from "#services/game_transport";
 import { GameRepository } from "#services/game_repository";
 
 export const lobbyRoom = "lobby";
+export const liveRoom = "live";
+
+const publishLiveGames = throttle(() => {
+    if (realtime.of("/").adapter.rooms.has(liveRoom)) realtime.to(liveRoom).emit("live:update", games.getLiveGames());
+}, 400);
 
 const publishOpenGames = throttle(async () => {
     const sockets = await realtime.local.in(lobbyRoom).fetchSockets();
@@ -14,7 +19,7 @@ const publishOpenGames = throttle(async () => {
     sockets.forEach((socket) => socket.emit("lobby:update", matchmaking.getOpenGames(socket.data.identity)));
 }, 200);
 
-const games = new GameService(new GameRepository(ratings), new SocketTransport(realtime));
+const games = new GameService(new GameRepository(ratings), new SocketTransport(realtime), publishLiveGames);
 
 export const matchmaking = new Matchmaking({
     findRating: (userId, category) => ratings.findValue(userId, category),

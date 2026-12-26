@@ -57,6 +57,9 @@ export default class Game extends BaseModel {
     declare drawReason: string | null;
 
     @column()
+    declare isPublic: boolean;
+
+    @column()
     declare ratingCategory: SpeedCategory | null;
 
     @column()

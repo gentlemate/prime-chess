@@ -55,14 +55,17 @@ test.group("Games", () => {
         }
     });
 
-    test("let a player come back but refuse a third player", async ({ client, assert }) => {
+    test("let a player come back and a third person watch", async ({ client, assert }) => {
         const gameId = await startGame(client);
         await play(client, gameId, ["e2e4", "e7e5"]);
         const back = await post(client, `/games/${gameId}/join`, black);
-        const refused = await post(client, `/games/${gameId}/join`, stranger);
+        const spectator = await post(client, `/games/${gameId}/join`, stranger);
+        const refused = await post(client, `/games/${gameId}/move`, stranger, { from: "g1", to: "f3" });
 
         assert.equal(back.body().playerIndex, 1);
         assert.lengthOf(back.body().state.moves, 2);
+        assert.isNull(spectator.body().playerIndex);
+        assert.lengthOf(spectator.body().state.moves, 2);
         refused.assertStatus(403);
     });
 

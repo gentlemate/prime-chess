@@ -4,7 +4,7 @@ import type { Move } from "./Move.js";
 
 export interface OnlineGame {
     gameId: string;
-    playerIndex: number;
+    playerIndex: number | null;
     state: GameState;
     session: GameSession;
 }
@@ -16,4 +16,5 @@ export type PlayedMove = {
 
 export type GameEvent =
     | { event: "player-joined" | "update"; session: GameSession }
-    | ({ event: "move"; session: GameSession } & PlayedMove);
+    | ({ event: "move"; session: GameSession } & PlayedMove)
+    | { event: "spectators"; count: number };

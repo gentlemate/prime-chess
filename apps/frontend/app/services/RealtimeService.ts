@@ -1,6 +1,6 @@
 import { io, type Socket } from "socket.io-client";
 import { ApiService } from "~/services/ApiService";
-import type { ClientEvents, GameEvent, MatchRequest, OpenGame, ServerEvents } from "@primechess/types";
+import type { ClientEvents, GameEvent, LiveGame, MatchRequest, OpenGame, ServerEvents } from "@primechess/types";
 
 type RealtimeSocket = Socket<ServerEvents, ClientEvents>;
 
@@ -32,6 +32,7 @@ export class RealtimeService {
             () => socket.timeout(10000).emitWithAck("game:listen", gameId),
             () => {
                 socket.off("game:event", receive);
+                if (socket.connected) socket.emit("game:leave", gameId);
             },
             onReconnect,
         );
@@ -64,6 +65,23 @@ export class RealtimeService {
             () => {
                 socket.off("lobby:update", onUpdate);
                 if (socket.connected) socket.emit("lobby:leave");
+            },
+        );
+    }
+
+    static watchLiveGames(onUpdate: (liveGames: LiveGame[]) => void): Promise<() => void> {
+        const socket = this.getSocket();
+
+        socket.on("live:update", onUpdate);
+
+        return this.listen(
+            async () => {
+                onUpdate(await socket.timeout(10000).emitWithAck("live:listen"));
+                return true;
+            },
+            () => {
+                socket.off("live:update", onUpdate);
+                if (socket.connected) socket.emit("live:leave");
             },
         );
     }

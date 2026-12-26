@@ -46,7 +46,9 @@ export function useElapsedTimes(game: ChessGame) {
                 runningIndex:
                     game.algebraicMoves.length > 0 && game.status.state === "ongoing" ? game.activePlayerIndex : null,
             }),
-            ({ gameId, runningIndex }) => update(gameId, runningIndex),
+            ({ gameId, runningIndex }) => {
+                if (!game.isSpectating) update(gameId, runningIndex);
+            },
             { immediate: true },
         );
 

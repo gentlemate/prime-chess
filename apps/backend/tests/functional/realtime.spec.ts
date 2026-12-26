@@ -1,10 +1,10 @@
 import { test } from "@japa/runner";
 import games from "#services/games";
-import type { GameEvent, OpenGame } from "@primechess/types";
+import type { GameEvent, LiveGame, OpenGame } from "@primechess/types";
 import type { ApiClient } from "@japa/api-client";
 import { io, type Socket } from "socket.io-client";
 import { once } from "node:events";
-import { post, white } from "../helpers.js";
+import { black, post, white } from "../helpers.js";
 
 const guestCookies = async (client: ApiClient): Promise<{ gameId: string; cookie: string }> => {
     const response = await client.post("/games/create").json({ variant: 0, timeControl: null, side: "white" });
@@ -23,6 +23,13 @@ const connect = (cookie?: string): Socket =>
 const listen = (socket: Socket, gameId: unknown): Promise<boolean> =>
     socket.timeout(2000).emitWithAck("game:listen", gameId);
 
+const waitFor = (socket: Socket, gameId: string, name: GameEvent["event"]): Promise<GameEvent> =>
+    new Promise((resolve) => {
+        socket.on("game:event", (receivedId: string, event: GameEvent) => {
+            if (receivedId === gameId && event.event === name) resolve(event);
+        });
+    });
+
 test.group("Realtime", () => {
     test("send the events of a game to its players", async ({ client, assert, cleanup }) => {
         const { gameId, cookie } = await guestCookies(client);
@@ -33,16 +40,14 @@ test.group("Realtime", () => {
 
         assert.isTrue(await listen(socket, gameId));
 
-        const received = once(socket as any, "game:event");
+        const received = waitFor(socket, gameId, "player-joined");
         await post(client, `/games/${gameId}/join`, white);
-        const [receivedId, event] = (await received) as [string, GameEvent];
+        const event = await received;
 
-        assert.equal(receivedId, gameId);
-        assert.equal(event.event, "player-joined");
-        assert.isTrue(event.session.hasStarted);
+        assert.isTrue(event.event === "player-joined" && event.session.hasStarted);
     });
 
-    test("refuse to send a game to someone who is not a player", async ({ client, assert, cleanup }) => {
+    test("refuse to send a game that has not started to someone else", async ({ client, assert, cleanup }) => {
         const { gameId, cookie } = await guestCookies(client);
         const unknown = connect();
         const forged = connect(cookie.replace(/.{8}$/, "AAAAAAAA"));
@@ -58,7 +63,6 @@ test.group("Realtime", () => {
         assert.isFalse(await listen(unknown, "unknown"));
 
         await post(client, `/games/${gameId}/join`, white);
-        assert.isTrue(await games.isPlayer(gameId, { userId: null, guestId: white.value, username: null }));
         await listen(unknown, "unknown");
         assert.lengthOf(events, 0);
     });
@@ -105,6 +109,36 @@ test.group("Realtime", () => {
         assert.isTrue(await listen(sockets[1], first));
     });
 
+    test("let spectators follow a game", async ({ client, assert, cleanup }) => {
+        const { gameId, cookie } = await guestCookies(client);
+        await post(client, `/games/${gameId}/join`, black);
+        const [player, spectator] = [connect(cookie), connect()];
+        cleanup(() => {
+            player.disconnect();
+            spectator.disconnect();
+        });
+
+        assert.isTrue(await listen(player, gameId));
+        const counts: number[] = [];
+        player.on("game:event", (_, event: GameEvent) => {
+            if (event.event === "spectators") counts.push(event.count);
+        });
+        assert.isTrue(await listen(spectator, gameId));
+
+        const update = waitFor(spectator, gameId, "update");
+        await post(client, `/games/${gameId}/resign`, black);
+        await update;
+
+        const isLeft = new Promise<void>((resolve) => {
+            player.on("game:event", (_, event: GameEvent) => {
+                if (event.event === "spectators" && event.count === 0) resolve();
+            });
+        });
+        spectator.emit("game:leave", gameId);
+        await isLeft;
+        assert.deepEqual(counts, [1, 0]);
+    });
+
     test("join a game from the lobby", async ({ client, assert, cleanup }) => {
         const request = { variant: 1, timeControl: { initial: 60, increment: 0 }, isRated: false, ratingRange: null };
         const guests = await Promise.all([guestCookies(client), guestCookies(client)]);
@@ -133,5 +167,29 @@ test.group("Realtime", () => {
         assert.deepEqual(await found, [gameId]);
         assert.deepEqual(await emptied, [[]]);
         assert.isNull(await join(visitor, openGames[0].id));
+    });
+
+    test("send the live games", async ({ assert, cleanup }) => {
+        const socket = connect();
+        cleanup(() => {
+            socket.disconnect();
+        });
+        const players = [white, black].map(({ value }) => ({ userId: null, guestId: value, username: null }));
+        assert.deepEqual(await socket.timeout(2000).emitWithAck("live:listen"), []);
+
+        const updated = once(socket as any, "live:update");
+        const gameId = await games.createMatch([players[0], players[1]], 0, { initial: 300, increment: 0 }, false);
+        assert.lengthOf(games.getLiveGames(), 0);
+        const { playerIndex } = await games.join(gameId, players[0]);
+        await games.move(gameId, players[playerIndex!], { from: "e2", to: "e4" });
+        const [[liveGame]] = (await updated) as [LiveGame[]];
+
+        assert.equal(liveGame.id, gameId);
+        assert.deepEqual(liveGame.lastMove, { from: "e2", to: "e4" });
+        assert.equal(liveGame.clock!.runningIndex, 1);
+        assert.notInclude(JSON.stringify(liveGame), white.value);
+
+        await games.resign(gameId, players[0]);
+        assert.lengthOf(games.getLiveGames(), 0);
     });
 });

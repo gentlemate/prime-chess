@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Eye from "@primeicons/vue/eye";
 import Stopwatch from "@primeicons/vue/stopwatch";
 import type { ChessGame } from "~/types/ChessGame";
 
@@ -10,7 +11,7 @@ const props = defineProps<{
 const store = useChessStore();
 const { clocks } = useGameClock(props.game);
 
-const isReadOnly = computed<boolean>(() => props.game.isReview === true);
+const isReadOnly = computed<boolean>(() => props.game.isReview === true || props.game.isSpectating === true);
 const isFirstMove = computed<boolean>(() => props.game.activeHalfmoveIndex === 0);
 const isLastMove = computed<boolean>(() => props.game.activeHalfmoveIndex === props.game.algebraicMoves.length);
 
@@ -98,6 +99,11 @@ onBeforeUnmount(() => {
                         {{ formatTimeControl(game.timeControl) }}
                     </Tag>
                     <Tag v-if="game.isRated" severity="secondary">Rated</Tag>
+                    <Tag v-if="game.isSpectating" severity="warn">Spectator</Tag>
+                    <Tag v-if="game.spectatorCount" severity="secondary">
+                        <Eye />
+                        {{ game.spectatorCount }} watching
+                    </Tag>
                     <Tag v-if="game.isWaiting" severity="warn">
                         <span class="size-2 shrink-0 rounded-full bg-current motion-safe:animate-pulse"></span>
                         Waiting for your opponent

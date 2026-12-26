@@ -14,6 +14,7 @@ definePageMeta({ title: "Home" });
 const store = useChessStore();
 const { createLocalGame } = useCreateGame();
 const { confirmDiscard, confirmResign, resignGame } = useLeaveGame();
+const { liveGames, now } = useLiveGames();
 const replay = reactive(useReplay(operaGame, 17));
 
 const isHydrating: boolean = useNuxtApp().isHydrating ?? false;
@@ -156,6 +157,16 @@ useAnimations(pageEl, () => {
                     </Button>
                 </template>
             </Card>
+        </section>
+
+        <section v-if="liveGames.length > 0" class="grid gap-4" aria-labelledby="live-games">
+            <h2 id="live-games" class="flex items-center gap-2.5 text-xl font-semibold text-white">
+                <span class="bg-primary-400 size-2 shrink-0 rounded-full motion-safe:animate-pulse"></span>
+                Live now
+            </h2>
+            <div class="grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-3">
+                <LiveGameCard v-for="game in liveGames" :key="game.id" :game="game" :now="now" />
+            </div>
         </section>
     </div>
 </template>

@@ -12,6 +12,7 @@ export function useOnlineGame(gameId: string) {
     const playerIndex = ref<number | undefined>(undefined);
     const session = ref<GameSession | null>(null);
     const clock = ref<ReceivedClock | null>(null);
+    const spectatorCount = ref<number>(0);
     const isMissing = ref<boolean>(false);
 
     const playerNames = computed<(string | null)[]>(
@@ -24,9 +25,11 @@ export function useOnlineGame(gameId: string) {
         () => session.value?.players.map((player) => player?.ratingChange ?? null) ?? [],
     );
     const isRated = computed<boolean>(() => session.value?.isRated === true);
+    const isPlayer = computed<boolean>(() => playerIndex.value !== undefined);
+    const isSpectating = computed<boolean>(() => session.value !== null && !isPlayer.value);
     const isWaiting = computed<boolean>(() => session.value?.hasStarted === false);
     const isPlaying = computed<boolean>(
-        () => session.value?.hasStarted === true && core.status.value.state === "ongoing",
+        () => isPlayer.value && session.value?.hasStarted === true && core.status.value.state === "ongoing",
     );
     const canMove = computed<boolean>(
         () => core.canMove.value && isPlaying.value && playerIndex.value === core.activePlayerIndex.value,
@@ -38,6 +41,7 @@ export function useOnlineGame(gameId: string) {
         () => session.value !== null && session.value.drawOfferIndex !== null && !isDrawOffered.value,
     );
 
+    let hasLoaded = false;
     let isLoaded = false;
     let isUnmounted = false;
     let pendingEvents: GameEvent[] = [];
@@ -74,6 +78,11 @@ export function useOnlineGame(gameId: string) {
     });
 
     function receiveEvent(data: GameEvent): void {
+        if (data.event === "spectators") {
+            spectatorCount.value = data.count;
+            return;
+        }
+
         if (isLoaded) applyEvent(data);
         else pendingEvents.push(data);
     }
@@ -83,13 +92,13 @@ export function useOnlineGame(gameId: string) {
 
         try {
             const data = await ApiService.joinGame(gameId);
-            const isUpToDate: boolean =
-                playerIndex.value !== undefined && data.state.moves.length === core.algebraicMoves.value.length;
+            const isUpToDate: boolean = hasLoaded && data.state.moves.length === core.algebraicMoves.value.length;
 
-            playerIndex.value = data.playerIndex;
+            hasLoaded = true;
+            playerIndex.value = data.playerIndex ?? undefined;
             if (!isUpToDate) core.loadState(data.state);
             applySession(data.session);
-            store.storeGame("online", { id: data.gameId, state: data.state });
+            if (isPlayer.value) store.storeGame("online", { id: data.gameId, state: data.state });
         } finally {
             isLoaded = true;
         }
@@ -113,7 +122,7 @@ export function useOnlineGame(gameId: string) {
         console.error("Failed to resync game.", error);
 
         if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
-            store.clearGame();
+            if (isPlayer.value) store.clearGame();
             navigateTo("/");
         }
     }
@@ -122,10 +131,12 @@ export function useOnlineGame(gameId: string) {
         session.value = data;
         clock.value = data.clock ? { ...data.clock, receivedAt: Date.now() } : null;
         core.outcome.value = data.outcome;
-        if (data.outcome) store.storeOutcome(data.outcome);
+        if (data.outcome && isPlayer.value) store.storeOutcome(data.outcome);
     }
 
     function applyEvent(data: GameEvent): void {
+        if (data.event === "spectators") return;
+
         if (data.event !== "move") {
             applySession(data.session);
             return;
@@ -141,7 +152,7 @@ export function useOnlineGame(gameId: string) {
         }
 
         const move: Move | null = core.tryMove(data.move.from, data.move.to, data.move.promotion);
-        if (move) store.storeMove(move);
+        if (move && isPlayer.value) store.storeMove(move);
         applySession(data.session);
     }
 
@@ -164,6 +175,8 @@ export function useOnlineGame(gameId: string) {
         isMissing,
         isWaiting,
         isPlaying,
+        isSpectating,
+        spectatorCount,
         isDrawOffered,
         isDrawReceived,
         canMove,

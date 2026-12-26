@@ -6,6 +6,7 @@ export interface GameTransport {
 }
 
 export const getGameRoom = (gameId: string): string => `games/${gameId}`;
+export const getSpectatorsRoom = (gameId: string): string => `spectators/${gameId}`;
 
 export class SocketTransport implements GameTransport {
     private realtime: RealtimeServer;

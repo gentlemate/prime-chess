@@ -157,13 +157,16 @@ test.group("Saved games", (group) => {
         const response = await post(client, `/games/${gameId}/join`, white);
 
         response.assertStatus(404);
-        assert.isFalse(await games.isPlayer(gameId, guest));
+        assert.isNull(await games.getRole(gameId, guest));
     });
 
-    test("only let the players listen to a game", async ({ client, assert }) => {
+    test("tell players from spectators", async ({ client, assert }) => {
         const gameId = await startGame(client);
+        const unjoinedId = await createGame(client);
+        const other = { ...guest, guestId: crypto.randomUUID() };
 
-        assert.isTrue(await games.isPlayer(gameId, guest));
-        assert.isFalse(await games.isPlayer(gameId, { ...guest, guestId: crypto.randomUUID() }));
+        assert.equal(await games.getRole(gameId, guest), "player");
+        assert.equal(await games.getRole(gameId, other), "spectator");
+        assert.isNull(await games.getRole(unjoinedId, other));
     });
 });

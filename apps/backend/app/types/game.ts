@@ -22,6 +22,7 @@ export interface Game {
     clock: GameClock | null;
     drawOfferIndex: number | null;
     outcome: GameOutcome | null;
+    isPublic: boolean;
     ratingCategory: SpeedCategory | null;
     ratings: (number | null)[];
     ratingChanges: (number | null)[];
@@ -40,6 +41,7 @@ export interface StoredGame {
     times: number[] | null;
     drawOfferIndex: number | null;
     outcome: GameOutcome | null;
+    isPublic: boolean;
     ratingCategory: SpeedCategory | null;
     ratings: (number | null)[];
     ratingChanges: (number | null)[];
