@@ -27,7 +27,7 @@ export function useLeaveGame() {
         });
     }
 
-    function confirmResign(resign: () => Promise<void>): void {
+    function confirmResign(resign: () => unknown): void {
         confirm.require({
             header: "Resign the game?",
             message: "Your opponent will win.",

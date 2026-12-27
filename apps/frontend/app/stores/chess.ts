@@ -2,11 +2,19 @@ import { ChessVariant, type GameOutcome, type GameState, type TimeControl } from
 import type { Move } from "@primechess/chess-lib";
 import { defineStore } from "pinia";
 
+type GameType = "local" | "computer" | "online";
+
+interface ComputerOpponent {
+    level: number;
+    playerIndex: number;
+}
+
 interface Game {
-    type: "local" | "online";
+    type: GameType;
     id: string;
     state: GameState;
     isFinished: boolean;
+    computer: ComputerOpponent | null;
 }
 
 export const useChessStore = defineStore("chess", () => {
@@ -14,12 +22,13 @@ export const useChessStore = defineStore("chess", () => {
     const liveGame = computed<Game | null>(() => (game.value?.isFinished ? null : game.value));
 
     function storeGame(
-        type: "local" | "online",
+        type: GameType,
         options?: {
             id?: string;
             variant?: ChessVariant;
             timeControl?: TimeControl | null;
             state?: GameState;
+            computer?: ComputerOpponent;
         },
     ) {
         game.value = {
@@ -33,6 +42,7 @@ export const useChessStore = defineStore("chess", () => {
                 outcome: null,
             },
             isFinished: false,
+            computer: options?.computer ?? null,
         };
     }
 

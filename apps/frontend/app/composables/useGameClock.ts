@@ -1,7 +1,7 @@
 import type { ChessGame } from "~/types/ChessGame";
 
 export function useGameClock(game: ChessGame) {
-    const { elapsedTimes, now } = useElapsedTimes(game);
+    const { elapsedTimes, now, pause: pauseClock } = useElapsedTimes(game);
 
     const remainingTimes = computed<number[] | null>(() => {
         const { clock, timeControl } = game;
@@ -52,5 +52,5 @@ export function useGameClock(game: ChessGame) {
         return Math.ceil(Math.max(0, firstMoveCountdown.time - elapsedTime) / 1000) * 1000;
     });
 
-    return { clocks, firstMoveTime };
+    return { clocks, firstMoveTime, remainingTimes, pauseClock };
 }

@@ -16,6 +16,19 @@ export function useCreateGame() {
         await navigateTo("/games/local");
     }
 
+    async function createComputerGame(
+        variant: ChessVariant,
+        timeControl: TimeControl | null,
+        side: SideChoice,
+        level: number,
+    ): Promise<void> {
+        const sideIndexes: Record<SideChoice, number> = { white: 0, black: 1, random: Math.floor(Math.random() * 2) };
+        const playerIndex: number = sideIndexes[side];
+
+        store.storeGame("computer", { variant, timeControl, computer: { level, playerIndex } });
+        await navigateTo("/games/computer");
+    }
+
     async function createOnlineGame(
         variant: ChessVariant,
         timeControl: TimeControl | null,
@@ -90,6 +103,7 @@ export function useCreateGame() {
         hasError,
         invitedGameId,
         createLocalGame,
+        createComputerGame,
         createOnlineGame,
         stopWaiting,
     };

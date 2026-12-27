@@ -37,6 +37,10 @@ export function useElapsedTimes(game: ChessGame) {
         state.value = { gameId, times: elapsedTimes.value, runningIndex, startedAt: now.value };
     }
 
+    function pause(): void {
+        update(store.game?.id ?? null, null);
+    }
+
     onMounted(() => {
         if (game.isReview) return;
 
@@ -61,5 +65,5 @@ export function useElapsedTimes(game: ChessGame) {
         clearInterval(interval);
     });
 
-    return { elapsedTimes, now };
+    return { elapsedTimes, now, pause };
 }

@@ -17,7 +17,8 @@ type OpponentType = "local" | "friend" | "anybody" | "computer";
 const route = useRoute();
 const requestUrl = useRequestURL();
 const { account } = useAuth();
-const { isLoading, hasError, invitedGameId, createLocalGame, createOnlineGame, stopWaiting } = useCreateGame();
+const { isLoading, hasError, invitedGameId, createLocalGame, createComputerGame, createOnlineGame, stopWaiting } =
+    useCreateGame();
 const { isSearching, hasSearchError, search, stopSearching } = useMatchmaking();
 
 const opponents = [
@@ -54,12 +55,12 @@ const opponents = [
     {
         type: "computer" as OpponentType,
         name: "Computer",
-        note: "Coming soon",
+        note: "Choose a level",
         icon: markRaw(MicrochipAi),
-        isAvailable: false,
-        heading: "",
-        description: "",
-        action: "",
+        isAvailable: true,
+        heading: "Play the computer",
+        description: "Stockfish runs in your browser. Level 1 makes many mistakes, level 10 plays at full strength.",
+        action: "Start game",
     },
 ];
 
@@ -73,6 +74,8 @@ const sides: { name: string; type: SideChoice }[] = [
     { name: "Random", type: "random" },
     { name: "Black", type: "black" },
 ];
+
+const levels: number[] = computerLevels.map((_, index) => index + 1);
 
 const modes: { name: string; isRated: boolean }[] = [
     { name: "Rated", isRated: true },
@@ -105,11 +108,14 @@ const rings: string[] = ["inset-0", "inset-[12.5%]", "inset-1/4", "inset-[37.5%]
 
 const ringsEl = ref<HTMLElement | null>(null);
 const inviteEl = ref<HTMLElement | null>(null);
-const requestedOpponentType = computed<OpponentType>(() => (route.query.opponent === "friend" ? "friend" : "anybody"));
+const requestedOpponentType = computed<OpponentType>(
+    () => opponents.find(({ type }) => type === route.query.opponent)?.type ?? "anybody",
+);
 const opponentType = ref<OpponentType>(requestedOpponentType.value);
 const opponent = computed(() => opponents.find((option) => option.type === opponentType.value)!);
 const variant = ref(variants[0]!);
 const side = ref<SideChoice>("random");
+const level = ref<number>(3);
 const wantsRated = ref<boolean>(true);
 const ratingRange = ref<number>(0);
 const speedType = ref<string>("unlimited");
@@ -166,6 +172,8 @@ const createGame = async (): Promise<void> => {
             isRated: isRated.value,
             ratingRange: isRated.value && ratingRange.value > 0 ? ratingRange.value : null,
         });
+    } else if (opponent.value.type === "computer") {
+        await createComputerGame(variant.value.type, timeControl.value, side.value, level.value);
     } else {
         await createLocalGame(variant.value.type, timeControl.value);
     }
@@ -269,7 +277,19 @@ useAnimations(ringsEl, () => {
                     />
                 </div>
 
-                <div v-if="opponent.type === 'friend'" class="flex flex-col gap-2">
+                <div v-if="opponent.type === 'computer'" class="flex flex-col gap-2">
+                    <span class="text-surface-400 text-sm">Level</span>
+                    <SelectButton
+                        v-model="level"
+                        :options="levels"
+                        :allowEmpty="false"
+                        fluid
+                        aria-label="Level"
+                        :pt="{ pcToggleButton: { root: { class: 'min-w-0' }, content: { class: 'px-0!' } } }"
+                    />
+                </div>
+
+                <div v-if="opponent.type === 'friend' || opponent.type === 'computer'" class="flex flex-col gap-2">
                     <span class="text-surface-400 text-sm">Your side</span>
                     <SelectButton
                         v-model="side"
@@ -454,6 +474,7 @@ useAnimations(ringsEl, () => {
                                 <Stopwatch />
                                 {{ isTimeMissing ? "Custom" : formatTimeControl(timeControl) }}
                             </Tag>
+                            <Tag v-if="opponentType === 'computer'" severity="secondary">Level {{ level }}</Tag>
                             <Tag v-if="opponentType === 'anybody'" severity="secondary">
                                 {{ isRated ? "Rated" : "Casual" }}
                             </Tag>

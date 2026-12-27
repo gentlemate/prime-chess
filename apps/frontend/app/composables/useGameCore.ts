@@ -200,6 +200,7 @@ export function useGameCore(state: GameState | null = null) {
         variant,
         timeControl,
         canMove,
+        history,
         algebraicMoves,
         activeHalfmoveIndex,
         fen,

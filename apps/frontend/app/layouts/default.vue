@@ -29,11 +29,7 @@ const title = computed<string>(() => {
     return (route.meta.title as string | undefined) ?? "prime-chess";
 });
 
-const liveGamePath = computed<string | null>(() => {
-    if (!store.liveGame) return null;
-
-    return store.liveGame.type === "local" ? "/games/local" : `/games/${store.liveGame.id}`;
-});
+const liveGamePath = computed<string | null>(() => (store.liveGame ? getGamePath(store.liveGame) : null));
 
 const canResume = computed<boolean>(() => liveGamePath.value !== null && route.path !== liveGamePath.value);
 

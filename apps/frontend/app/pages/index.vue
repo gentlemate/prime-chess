@@ -71,6 +71,12 @@ useAnimations(pageEl, () => {
 
         <template v-if="continuedGame">
             <ContinueLocalGame v-if="continuedGame.type === 'local'" class="reveal" :state="continuedGame.state" />
+            <ContinueComputerGame
+                v-else-if="continuedGame.computer"
+                class="reveal"
+                v-bind="continuedGame.computer"
+                :state="continuedGame.state"
+            />
             <ContinueOnlineGame v-else class="reveal" :game-id="continuedGame.id" :state="continuedGame.state" />
         </template>
 
