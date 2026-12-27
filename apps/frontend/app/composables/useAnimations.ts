@@ -1,6 +1,6 @@
 import { gsap } from "gsap";
 
-export function useAnimations(scope: Ref<HTMLElement | null>, setup: () => void): void {
+export function useAnimations(scope: Ref<HTMLElement | null>, setup: () => void | (() => void)): void {
     let media: gsap.MatchMedia | null = null;
 
     onMounted(() => {

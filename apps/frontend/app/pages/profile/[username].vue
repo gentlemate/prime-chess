@@ -1,12 +1,19 @@
 <script setup lang="ts">
-import { speedCategories, type Profile, type SpeedCategory } from "@primechess/types";
+import { speedCategories, type PlayerStatistics, type Profile, type SpeedCategory } from "@primechess/types";
 
 definePageMeta({ title: "Profile" });
 
 const route = useRoute();
-const { data: profile, error } = await useApi<Profile>(`/players/${route.params.username}`);
+const [{ data: profile, error }, { data: statistics }] = await Promise.all([
+    useApi<Profile>(`/players/${route.params.username}`),
+    useApi<PlayerStatistics>(`/players/${route.params.username}/statistics`),
+]);
 
+const day = 24 * 60 * 60 * 1000;
 const categories = speedCategories.map((type) => ({ type, name: getSpeedName(type) }));
+
+const tab = ref<string>("statistics");
+const period = ref<StatisticPeriod>(statisticPeriods.at(-1)!);
 const category = ref<SpeedCategory>(
     speedCategories.find((type) => type === route.query.speed) ??
         speedCategories.reduce(
@@ -18,7 +25,25 @@ const category = ref<SpeedCategory>(
         ),
 );
 
-const history = computed(() => profile.value?.ratingHistory[category.value] ?? []);
+const loadedAt = computed<number>(() => Date.parse(statistics.value?.loadedAt ?? "") || 0);
+const periodStart = computed<number>(() => (period.value.days === null ? 0 : loadedAt.value - period.value.days * day));
+const periodGames = computed(() => {
+    const select = (type: SpeedCategory) =>
+        statistics.value?.games[type].filter(({ endedAt }) => Date.parse(endedAt) >= periodStart.value) ?? [];
+
+    return {
+        bullet: select("bullet"),
+        blitz: select("blitz"),
+        rapid: select("rapid"),
+        classical: select("classical"),
+    };
+});
+const periodCounts = computed(() => ({
+    bullet: periodGames.value.bullet.length,
+    blitz: periodGames.value.blitz.length,
+    rapid: periodGames.value.rapid.length,
+    classical: periodGames.value.classical.length,
+}));
 </script>
 
 <template>
@@ -60,51 +85,76 @@ const history = computed(() => profile.value?.ratingHistory[category.value] ?? [
             </template>
         </Card>
 
-        <div class="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-            <Card
-                class="border-surface-800 border"
-                :pt="{ body: { class: 'flex-1' }, content: { class: 'grid flex-1' } }"
-            >
-                <template #title>
-                    <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-                        <h2>{{ getSpeedName(category) }} rating</h2>
-                        <SelectButton
-                            v-model="category"
-                            :options="categories"
-                            optionLabel="name"
-                            optionValue="type"
-                            :allowEmpty="false"
-                            size="small"
-                            aria-label="Rating type"
-                        />
-                    </div>
-                </template>
-                <template #content>
-                    <RatingChart
-                        v-if="history.length > 0"
-                        :class="['my-2', getSpeedColor(category)]"
-                        :points="history"
-                        :label="`${getSpeedName(category)} rating over the last ${history.length} rated games`"
+        <Tabs v-model:value="tab" lazy :showNavigators="false" class="min-w-0">
+            <div class="border-surface-800 mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 lg:border-b">
+                <TabList class="bg-transparent! max-lg:w-full">
+                    <Tab value="statistics">Statistics</Tab>
+                    <Tab value="games">Games</Tab>
+                </TabList>
+                <div v-if="tab === 'statistics'" class="flex flex-wrap items-center gap-3 max-lg:w-full lg:pb-3">
+                    <Select
+                        v-model="category"
+                        :options="categories"
+                        optionLabel="name"
+                        optionValue="type"
+                        aria-label="Speed"
+                        class="w-44 max-sm:w-full"
+                    >
+                        <template #value="{ value }">
+                            <span class="flex items-center gap-2.5">
+                                <span :class="['size-2 rounded-full bg-current', getSpeedColor(value)]"></span>
+                                {{ getSpeedName(value) }}
+                            </span>
+                        </template>
+                        <template #option="{ option }">
+                            <span class="flex items-center gap-2.5">
+                                <span :class="['size-2 rounded-full bg-current', getSpeedColor(option.type)]"></span>
+                                {{ option.name }}
+                            </span>
+                        </template>
+                    </Select>
+                    <SelectButton
+                        v-model="period"
+                        :options="statisticPeriods"
+                        optionLabel="label"
+                        dataKey="label"
+                        :allowEmpty="false"
+                        aria-label="Period"
                     />
-                    <p v-else class="text-surface-400 grid min-h-64 place-items-center text-sm">
-                        No rated {{ category }} games yet.
-                    </p>
-                </template>
-            </Card>
-
-            <div class="grid grid-cols-[minmax(0,1fr)] gap-5 md:max-xl:grid-cols-2">
-                <ResultsCard :results="profile.results" />
-                <Card class="border-surface-800 border">
-                    <template #title><h2 class="mb-2">Last 6 months</h2></template>
-                    <template #content><ActivityGrid :activity="profile.activity" :week-count="26" /></template>
-                </Card>
+                </div>
             </div>
-        </div>
-
-        <Card class="border-surface-800 border">
-            <template #title><h2 class="mb-2">Games</h2></template>
-            <template #content><PlayedGames :username="profile.username" /></template>
-        </Card>
+            <TabPanels class="bg-transparent! p-0!">
+                <TabPanel value="statistics">
+                    <div v-if="statistics" class="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-2">
+                        <RatingStatistics
+                            class="xl:col-span-2"
+                            :category="category"
+                            :rating="profile.ratings[category].value"
+                            :games="statistics.games[category]"
+                            :period-start="periodStart"
+                            :loaded-at="loadedAt"
+                            :period="period"
+                        />
+                        <ResultsCard
+                            :title="`${getSpeedName(category)} results`"
+                            :games="periodGames[category]"
+                            :period="period"
+                        />
+                        <SpeedsCard :category="category" :counts="periodCounts" :period="period" />
+                    </div>
+                    <Message v-else severity="error">
+                        The statistics could not be loaded. Try again in a moment.
+                    </Message>
+                </TabPanel>
+                <TabPanel value="games">
+                    <Card class="border-surface-800 border">
+                        <template #content>
+                            <PlayedGames :username="profile.username" />
+                        </template>
+                    </Card>
+                </TabPanel>
+            </TabPanels>
+        </Tabs>
     </div>
     <NotFound
         v-else-if="error?.statusCode === 404"
