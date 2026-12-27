@@ -11,6 +11,10 @@
         ".": {
             "types": "./dist/index.d.ts",
             "import": "./dist/index.js"
+        },
+        "./openings": {
+            "types": "./dist/openings.d.ts",
+            "import": "./dist/openings.js"
         }
     },
     "scripts": {

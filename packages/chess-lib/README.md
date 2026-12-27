@@ -108,6 +108,22 @@ It returns, for the colors `w` and `b` :
 
 - `advantage` : the points of the player minus those of the opponent, promoted pieces included
 
+### Find the opening
+
+```ts
+import { getOpening, type Opening } from "@primechess/chess-lib/openings";
+
+const opening: Opening | null = getOpening(game.getHistory());
+```
+
+`getOpening` starts from the last position and goes back to the first known one, so it also finds the openings reached by another order of moves. It returns `null` when the game does not start from the standard position. The openings have their own entry point because their list is large.
+
+```ts
+{ eco: "B90", name: "Sicilian Defense: Najdorf Variation" }
+```
+
+The list comes from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0). To update it, download its `.tsv` files, then run `node scripts/generateOpenings.mjs <folder>`.
+
 ### Export the current position as a FEN record
 
 ```ts
