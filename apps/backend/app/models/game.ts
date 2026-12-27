@@ -48,7 +48,7 @@ export default class Game extends BaseModel {
     declare drawOfferIndex: number | null;
 
     @column()
-    declare status: "ongoing" | GameEnd["state"];
+    declare status: "ongoing" | "aborted" | GameEnd["state"];
 
     @column()
     declare winner: "w" | "b" | null;

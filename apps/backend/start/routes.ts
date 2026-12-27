@@ -28,6 +28,7 @@ router.post("/games/create", [GamesController, "create"]);
 router.get("/games/:id", [GamesController, "show"]);
 router.post("/games/:id/join", [GamesController, "join"]);
 router.post("/games/:id/move", [GamesController, "move"]);
+router.post("/games/:id/abort", [GamesController, "abort"]);
 router.post("/games/:id/resign", [GamesController, "resign"]);
 router.post("/games/:id/draw", [GamesController, "offerDraw"]);
 router.post("/games/:id/draw/decline", [GamesController, "declineDraw"]);

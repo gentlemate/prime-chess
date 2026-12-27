@@ -5,10 +5,13 @@ type ChessCore = UnwrapNestedRefs<ReturnType<typeof useGameCore>>;
 
 export type ReceivedClock = ClockState & { receivedAt: number };
 
+export type ReceivedCountdown = { time: number; receivedAt: number };
+
 export type ChessGame = Omit<ChessCore, "tryMove" | "cancelLastMove"> & {
     tryMove: (from: string, to: string, promotion?: PromotionPiece) => unknown;
     loseOnTime?: (playerIndex: number) => void;
     clock?: ReceivedClock | null;
+    firstMoveCountdown?: ReceivedCountdown | null;
     isWaiting?: boolean;
     isReview?: boolean;
     isSpectating?: boolean;

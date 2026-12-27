@@ -17,6 +17,16 @@ export function useLeaveGame() {
         });
     }
 
+    function confirmAbort(abort: () => unknown): void {
+        confirm.require({
+            header: "Abort the game?",
+            message: "Nobody wins, and the game does not count.",
+            acceptProps: { label: "Abort", severity: "danger" },
+            rejectProps: { label: "Keep playing", severity: "secondary", variant: "outlined" },
+            accept: abort,
+        });
+    }
+
     function confirmResign(resign: () => Promise<void>): void {
         confirm.require({
             header: "Resign the game?",
@@ -25,6 +35,17 @@ export function useLeaveGame() {
             rejectProps: { label: "Keep playing", severity: "secondary", variant: "outlined" },
             accept: resign,
         });
+    }
+
+    async function abortGame(gameId: string): Promise<void> {
+        try {
+            await ApiService.abort(gameId);
+        } catch (error) {
+            console.error("Failed to abort the game.", error);
+            if (!(error instanceof ApiError) || ![403, 404].includes(error.status)) return;
+        }
+
+        store.clearGame();
     }
 
     async function resignGame(gameId: string): Promise<void> {
@@ -40,7 +61,9 @@ export function useLeaveGame() {
 
     return {
         confirmDiscard,
+        confirmAbort,
         confirmResign,
+        abortGame,
         resignGame,
     };
 }

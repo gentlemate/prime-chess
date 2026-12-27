@@ -2,7 +2,13 @@ import vine from "@vinejs/vine";
 import { DateTime } from "luxon";
 import GameModel from "#models/game";
 import db from "@adonisjs/lucid/services/db";
-import type { GameOutcome, SavedGame, SpeedCategory, TimeControl } from "@primechess/types";
+import {
+    openingMoveCount,
+    type GameOutcome,
+    type SavedGame,
+    type SpeedCategory,
+    type TimeControl,
+} from "@primechess/types";
 import type { RatingRepository, RatingUpdate } from "#services/rating_repository";
 import type { Game, Identity, StoredGame } from "../types/game.js";
 import type { TransactionClientContract } from "@adonisjs/lucid/types/database";
@@ -130,7 +136,8 @@ export class GameRepository {
         { moves, winner, whiteUserId, blackUserId }: GameModel,
         client: TransactionClientContract,
     ): Promise<RatingUpdate[] | null> {
-        if (!ratingCategory || moves.length < 2 || whiteUserId === null || blackUserId === null) return null;
+        if (!ratingCategory || moves.length < openingMoveCount || whiteUserId === null || blackUserId === null)
+            return null;
 
         const whiteScore = winner === null ? 0.5 : winner === "w" ? 1 : 0;
 
@@ -155,7 +162,18 @@ export class GameRepository {
         await GameModel.query().whereNull("startedAt").where("createdAt", "<", before).delete();
     }
 
+    async abortUnplayed(before: Date, activeGameIds: string[]): Promise<void> {
+        await GameModel.query()
+            .where("isPublic", true)
+            .whereNull("endedAt")
+            .where("startedAt", "<", before)
+            .whereRaw("jsonb_array_length(moves) < ?", [openingMoveCount])
+            .whereNotIn("id", activeGameIds)
+            .update({ status: "aborted", endedAt: DateTime.now().toSQL() });
+    }
+
     private getOutcome({ status, winner, drawReason }: GameModel): GameOutcome | null {
+        if (status === "aborted") return { state: status };
         if ((status === "resignation" || status === "timeout") && winner) return { state: status, winner };
         if (status === "draw" && (drawReason === "agreement" || drawReason === "timeout")) {
             return { state: "draw", reason: drawReason };

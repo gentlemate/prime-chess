@@ -1,8 +1,14 @@
 import type { Move } from "@primechess/chess-lib";
-import type { ChatMessage, GameEvent, GameSession, PromotionPiece } from "@primechess/types";
+import {
+    openingMoveCount,
+    type ChatMessage,
+    type GameEvent,
+    type GameSession,
+    type PromotionPiece,
+} from "@primechess/types";
 import { ApiError, ApiService } from "~/services/ApiService";
 import { RealtimeService } from "~/services/RealtimeService";
-import type { ReceivedClock } from "~/types/ChessGame";
+import type { ReceivedClock, ReceivedCountdown } from "~/types/ChessGame";
 
 export function useOnlineGame(gameId: string) {
     const store = useChessStore();
@@ -12,6 +18,7 @@ export function useOnlineGame(gameId: string) {
     const playerIndex = ref<number | undefined>(undefined);
     const session = ref<GameSession | null>(null);
     const clock = ref<ReceivedClock | null>(null);
+    const firstMoveCountdown = ref<ReceivedCountdown | null>(null);
     const messages = ref<ChatMessage[]>([]);
     const spectatorCount = ref<number>(0);
     const isMissing = ref<boolean>(false);
@@ -36,6 +43,9 @@ export function useOnlineGame(gameId: string) {
     const canMove = computed<boolean>(
         () => core.canMove.value && isPlaying.value && playerIndex.value === core.activePlayerIndex.value,
     );
+    const canAbort = computed<boolean>(
+        () => isPlayer.value && core.status.value.state === "ongoing" && !hasPlayed(openingMoveCount),
+    );
     const isDrawOffered = computed<boolean>(
         () => session.value !== null && session.value.drawOfferIndex === playerIndex.value,
     );
@@ -45,7 +55,9 @@ export function useOnlineGame(gameId: string) {
 
     const rematchGameId = computed<string | null>(() => session.value?.rematchGameId ?? null);
     const canRematch = computed<boolean>(
-        () => rematchGameId.value !== null || (isPlayer.value && core.status.value.state !== "ongoing"),
+        () =>
+            rematchGameId.value !== null ||
+            (isPlayer.value && core.status.value.state !== "ongoing" && core.status.value.state !== "aborted"),
     );
     const isRematchOffered = computed<boolean>(
         () => isPlayer.value && session.value?.rematchOfferIndex === playerIndex.value,
@@ -89,6 +101,10 @@ export function useOnlineGame(gameId: string) {
         document.removeEventListener("visibilitychange", resync);
         unsubscribe?.();
     });
+
+    function hasPlayed(moveCount: number): boolean {
+        return core.algebraicMoves.value.length >= moveCount;
+    }
 
     function receiveEvent(data: GameEvent): void {
         if (data.event === "message") {
@@ -157,6 +173,8 @@ export function useOnlineGame(gameId: string) {
         const isRematchStarting: boolean = session.value?.rematchGameId === null && data.rematchGameId !== null;
         session.value = data;
         clock.value = data.clock ? { ...data.clock, receivedAt: Date.now() } : null;
+        firstMoveCountdown.value =
+            data.firstMoveTime === null ? null : { time: data.firstMoveTime, receivedAt: Date.now() };
         core.outcome.value = data.outcome;
         if (data.outcome && isPlayer.value) store.storeOutcome(data.outcome);
         if (isRematchStarting && isPlayer.value) navigateTo(`/games/${data.rematchGameId}`);
@@ -206,6 +224,7 @@ export function useOnlineGame(gameId: string) {
         ...core,
         playerIndex,
         clock,
+        firstMoveCountdown,
         playerNames,
         playerRatings,
         ratingChanges,
@@ -222,11 +241,13 @@ export function useOnlineGame(gameId: string) {
         rematchGameId,
         isRematchOffered,
         isRematchReceived,
+        canAbort,
         isDrawOffered,
         isDrawReceived,
         canMove,
         tryMove: (from: string, to: string, promotion?: PromotionPiece) =>
             act(ApiService.move(gameId, { from, to, promotion })),
+        abort: () => act(ApiService.abort(gameId)),
         resign: () => act(ApiService.resign(gameId)),
         offerDraw: () => act(ApiService.offerDraw(gameId)),
         declineDraw: () => act(ApiService.declineDraw(gameId)),

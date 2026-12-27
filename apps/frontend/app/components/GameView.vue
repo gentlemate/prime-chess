@@ -9,7 +9,7 @@ const props = defineProps<{
 }>();
 
 const store = useChessStore();
-const { clocks } = useGameClock(props.game);
+const { clocks, firstMoveTime } = useGameClock(props.game);
 useMoveKeys(props.game);
 
 const isReadOnly = computed<boolean>(() => props.game.isReview === true || props.game.isSpectating === true);
@@ -17,7 +17,10 @@ const isFirstMove = computed<boolean>(() => props.game.activeHalfmoveIndex === 0
 const isLastMove = computed<boolean>(() => props.game.activeHalfmoveIndex === props.game.algebraicMoves.length);
 
 const result = computed(() => getGameResult(props.game.status, props.playerIndex));
-const moveCount = computed<number>(() => Math.ceil(props.game.algebraicMoves.length / 2));
+const isAborted = computed<boolean>(() => props.game.status.state === "aborted");
+const moveCount = computed<number | null>(() =>
+    isAborted.value ? null : Math.ceil(props.game.algebraicMoves.length / 2),
+);
 const isResultVisible = ref<boolean>(false);
 let resultTimeout: ReturnType<typeof setTimeout> | undefined;
 
@@ -109,7 +112,7 @@ onBeforeUnmount(() => {
         <aside class="flex w-full min-w-0 flex-col gap-3 lg:h-full lg:max-w-110 lg:min-w-80 lg:flex-1">
             <Card class="border-surface-800 border" :pt="{ content: { class: 'flex flex-wrap items-center gap-2' } }">
                 <template #content>
-                    <Tag v-if="result" :severity="result.severity">{{ result.title }}</Tag>
+                    <Tag v-if="result" :severity="result.severity">{{ isAborted ? "Aborted" : result.title }}</Tag>
                     <Tag severity="secondary">{{ getVariantName(game.variant) }}</Tag>
                     <Tag severity="info">
                         <Stopwatch />
@@ -124,6 +127,14 @@ onBeforeUnmount(() => {
                     <Tag v-if="game.isWaiting" severity="warn">
                         <span class="size-2 shrink-0 rounded-full bg-current motion-safe:animate-pulse"></span>
                         Waiting for your opponent
+                    </Tag>
+                    <Tag
+                        v-if="firstMoveTime !== null"
+                        :severity="firstMoveTime <= 10000 ? 'danger' : 'warn'"
+                        role="timer"
+                        class="tabular-nums"
+                    >
+                        First move: {{ formatDuration(firstMoveTime) }}
                     </Tag>
                     <Tag v-if="game.checkedSquare && isLastMove && !result" severity="danger">Check</Tag>
                     <Tag v-if="pastMoveLabel" severity="warn">{{ pastMoveLabel }}</Tag>

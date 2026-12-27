@@ -43,5 +43,14 @@ export function useGameClock(game: ChessGame) {
         if (flaggedIndex !== -1) game.loseOnTime(flaggedIndex);
     });
 
-    return { clocks };
+    const firstMoveTime = computed<number | null>(() => {
+        const { firstMoveCountdown } = game;
+        if (!firstMoveCountdown) return null;
+
+        const elapsedTime: number = Math.max(0, now.value - firstMoveCountdown.receivedAt);
+
+        return Math.ceil(Math.max(0, firstMoveCountdown.time - elapsedTime) / 1000) * 1000;
+    });
+
+    return { clocks, firstMoveTime };
 }

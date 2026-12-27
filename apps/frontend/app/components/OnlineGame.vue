@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import Flag from "@primeicons/vue/flag";
+import Times from "@primeicons/vue/times";
 
 const props = defineProps<{
     gameId: string;
 }>();
 
 const game = reactive(useOnlineGame(props.gameId));
-const { confirmResign } = useLeaveGame();
+const { confirmAbort, confirmResign } = useLeaveGame();
 
 useGameTitle(game);
 </script>
@@ -41,7 +42,11 @@ useGameTitle(game);
                 >
                     {{ game.isDrawOffered ? "Draw offered" : "Offer draw" }}
                 </Button>
-                <Button severity="danger" variant="outlined" @click="confirmResign(game.resign)">
+                <Button v-if="game.canAbort" severity="danger" variant="outlined" @click="confirmAbort(game.abort)">
+                    <Times />
+                    Abort
+                </Button>
+                <Button v-else severity="danger" variant="outlined" @click="confirmResign(game.resign)">
                     <Flag />
                     Resign
                 </Button>

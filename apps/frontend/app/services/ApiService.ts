@@ -59,6 +59,10 @@ export class ApiService {
         await this.request("POST", `/games/${gameId}/move`, move);
     }
 
+    static async abort(gameId: string): Promise<void> {
+        await this.request("POST", `/games/${gameId}/abort`);
+    }
+
     static async resign(gameId: string): Promise<void> {
         await this.request("POST", `/games/${gameId}/resign`);
     }

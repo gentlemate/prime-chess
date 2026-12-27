@@ -22,6 +22,10 @@ export default class GamesController {
         return games.move(params.id, identity, await request.validateUsing(moveValidator));
     }
 
+    async abort({ params, identity }: HttpContext) {
+        return games.abort(params.id, identity);
+    }
+
     async resign({ params, identity }: HttpContext) {
         return games.resign(params.id, identity);
     }

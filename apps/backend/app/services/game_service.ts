@@ -9,6 +9,7 @@ import { chess, type Chess, type HistoryEntry } from "@primechess/chess-lib";
 import {
     ChessVariant,
     getSpeedCategory,
+    openingMoveCount,
     type ChatMessage,
     type GameEvent,
     type GameOutcome,
@@ -28,6 +29,7 @@ const liveGameCount = 3;
 const messageLimit = 100;
 const floodLimit = 5;
 const floodPeriod = 10 * 1000;
+const defaultFirstMoveLimit = 30 * 1000;
 
 export class GameService {
     private games = new Map<string, Game>();
@@ -35,11 +37,18 @@ export class GameService {
     private repository: GameRepository;
     private transport: GameTransport;
     private onPublicChange: () => void;
+    private firstMoveLimit: number;
 
-    constructor(repository: GameRepository, transport: GameTransport, onPublicChange: () => void = () => {}) {
+    constructor(
+        repository: GameRepository,
+        transport: GameTransport,
+        onPublicChange: () => void = () => {},
+        firstMoveLimit: number = defaultFirstMoveLimit,
+    ) {
         this.repository = repository;
         this.transport = transport;
         this.onPublicChange = onPublicChange;
+        this.firstMoveLimit = firstMoveLimit;
     }
 
     async create(
@@ -109,6 +118,7 @@ export class GameService {
         game.clock?.press(playerIndex);
         game.moveTimes.push(game.clock?.getState().times[playerIndex] ?? null);
         if (this.isOver(game)) game.clock?.stop();
+        this.awaitFirstMove(game);
         if (game.drawOfferIndex !== playerIndex || this.isOver(game)) game.drawOfferIndex = null;
         game.lastActivityAt = Date.now();
 
@@ -121,6 +131,15 @@ export class GameService {
         await this.save(game);
 
         return playedMove;
+    }
+
+    async abort(gameId: string, identity: Identity): Promise<GameSession> {
+        const { game } = await this.findPlayedGame(gameId, identity);
+        if (this.hasOpened(game)) throw new Exception("Both players have already moved", { status: 409 });
+
+        await this.finish(game, { state: "aborted" });
+
+        return this.getSession(game);
     }
 
     async resign(gameId: string, identity: Identity): Promise<GameSession> {
@@ -249,10 +268,13 @@ export class GameService {
             if (now - game.lastActivityAt < idleLimit) continue;
 
             game.clock?.stop();
+            clearTimeout(game.firstMoveTimeout);
             this.games.delete(game.id);
         }
 
-        await this.repository.deleteUnjoined(new Date(now - idleLimit));
+        const before = new Date(now - idleLimit);
+        await this.repository.deleteUnjoined(before);
+        await this.repository.abortUnplayed(before, [...this.games.keys()]);
     }
 
     private async find(gameId: string): Promise<Game> {
@@ -281,6 +303,7 @@ export class GameService {
 
         if (playerIndex === -1) throw new Exception("Not a player of this game", { status: 403 });
         if (!this.isOver(game)) throw new Exception("Game is not over", { status: 409 });
+        if (game.outcome?.state === "aborted") throw new Exception("Game was aborted", { status: 409 });
 
         return { game, playerIndex };
     }
@@ -330,6 +353,8 @@ export class GameService {
             clock: storedGame.timeControl
                 ? new GameClock(storedGame.timeControl, () => this.checkClock(game), times)
                 : null,
+            firstMoveDeadline: null,
+            firstMoveTimeout: undefined,
             rematchOfferIndex: null,
             rematchGameId: null,
             messages: [],
@@ -339,6 +364,7 @@ export class GameService {
         };
 
         if (moves.length > 0 && !this.isOver(game)) game.clock?.start(board.getActivePlayerIndex());
+        this.awaitFirstMove(game);
         this.games.set(game.id, game);
 
         return game;
@@ -376,7 +402,17 @@ export class GameService {
     private async finish(game: Game, outcome: GameOutcome): Promise<void> {
         game.outcome = outcome;
         game.clock?.stop();
+        this.awaitFirstMove(game);
         await this.setDrawOffer(game, null);
+    }
+
+    private awaitFirstMove(game: Game): void {
+        clearTimeout(game.firstMoveTimeout);
+        game.firstMoveDeadline = null;
+        if (!game.isPublic || this.hasOpened(game) || this.isOver(game)) return;
+
+        game.firstMoveDeadline = performance.now() + this.firstMoveLimit;
+        game.firstMoveTimeout = setTimeout(() => this.finish(game, { state: "aborted" }), this.firstMoveLimit);
     }
 
     private async setDrawOffer(game: Game, playerIndex: number | null): Promise<void> {
@@ -399,6 +435,8 @@ export class GameService {
             chess: variant === ChessVariant.FischerRandom ? chess.fischerRandom() : chess.new(),
             players,
             clock: timeControl ? new GameClock(timeControl, () => this.checkClock(game)) : null,
+            firstMoveDeadline: null,
+            firstMoveTimeout: undefined,
             drawOfferIndex: null,
             rematchOfferIndex: null,
             rematchGameId: null,
@@ -413,6 +451,7 @@ export class GameService {
             lastActivityAt: Date.now(),
         };
 
+        this.awaitFirstMove(game);
         this.games.set(game.id, game);
 
         return game;
@@ -420,6 +459,10 @@ export class GameService {
 
     private hasStarted(game: Game): boolean {
         return !game.players.includes(null);
+    }
+
+    private hasOpened(game: Game): boolean {
+        return game.moveTimes.length >= openingMoveCount;
     }
 
     private isOver(game: Game): boolean {
@@ -478,6 +521,7 @@ export class GameService {
     private getSession(game: Game): GameSession {
         return {
             hasStarted: this.hasStarted(game),
+            isPublic: game.isPublic,
             isRated: game.ratingCategory !== null,
             players: game.players.map(
                 (player, index) =>
@@ -492,6 +536,10 @@ export class GameService {
             rematchGameId: game.rematchGameId,
             outcome: game.outcome,
             clock: game.clock?.getState() ?? null,
+            firstMoveTime:
+                game.firstMoveDeadline === null
+                    ? null
+                    : Math.max(0, Math.round(game.firstMoveDeadline - performance.now())),
         };
     }
 }

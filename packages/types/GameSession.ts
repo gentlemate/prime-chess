@@ -1,4 +1,7 @@
+export const openingMoveCount = 2;
+
 export type GameOutcome =
+    | { state: "aborted" }
     | { state: "resignation"; winner: "w" | "b" }
     | { state: "timeout"; winner: "w" | "b" }
     | { state: "draw"; reason: "agreement" | "timeout" };
@@ -16,6 +19,7 @@ export type SessionPlayer = {
 
 export type GameSession = {
     hasStarted: boolean;
+    isPublic: boolean;
     isRated: boolean;
     players: (SessionPlayer | null)[];
     drawOfferIndex: number | null;
@@ -23,4 +27,5 @@ export type GameSession = {
     rematchGameId: string | null;
     outcome: GameOutcome | null;
     clock: ClockState | null;
+    firstMoveTime: number | null;
 };

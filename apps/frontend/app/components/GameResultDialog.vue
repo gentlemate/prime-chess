@@ -5,7 +5,7 @@ defineProps<{
     title: string;
     reason: string;
     severity: "success" | "danger" | "info";
-    moveCount: number;
+    moveCount: number | null;
     ratingChange: number | null;
 }>();
 
@@ -36,7 +36,12 @@ const visible = defineModel<boolean>("visible", { required: true });
         >
             <Confetti v-if="severity === 'success'" />
             <h2 class="text-4xl font-bold tracking-tighter text-white">{{ title }}</h2>
-            <p class="text-surface-300">{{ reason }} in {{ moveCount }} {{ moveCount === 1 ? "move" : "moves" }}</p>
+            <p class="text-surface-300">
+                {{ reason }}
+                <template v-if="moveCount !== null">
+                    in {{ moveCount }} {{ moveCount === 1 ? "move" : "moves" }}
+                </template>
+            </p>
             <Tag v-if="ratingChange !== null" :severity="ratingChange < 0 ? 'danger' : 'success'">
                 {{ formatRatingChange(ratingChange) }} rating
             </Tag>

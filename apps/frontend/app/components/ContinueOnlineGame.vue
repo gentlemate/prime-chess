@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { GameState } from "@primechess/types";
 import Flag from "@primeicons/vue/flag";
+import Times from "@primeicons/vue/times";
 
 const props = defineProps<{
     gameId: string;
@@ -9,8 +10,8 @@ const props = defineProps<{
 
 const store = useChessStore();
 const game = reactive(useOnlineGame(props.gameId));
-const { clocks } = useGameClock(game);
-const { confirmResign, resignGame } = useLeaveGame();
+const { clocks, firstMoveTime } = useGameClock(game);
+const { confirmAbort, confirmResign, abortGame, resignGame } = useLeaveGame();
 
 const opponentIndex = computed<number>(() => 1 - (game.playerIndex ?? 0));
 const opponentName = computed<string | null>(() => game.playerNames[opponentIndex.value] ?? null);
@@ -29,10 +30,17 @@ const text = computed<string>(() => {
     if (!game.isPlaying) return "In progress";
 
     const turn: string = isYourTurn.value ? "Your turn" : `${opponentName.value} to move`;
+    if (firstMoveTime.value !== null) return `${turn}, ${formatDuration(firstMoveTime.value)} left for the first move`;
+
     const time: number | undefined = clocks.value[game.activePlayerIndex]?.time;
 
     return game.clock && time !== undefined ? `${turn}, ${formatDuration(time)} left` : turn;
 });
+
+function abort(): void {
+    if (game.isWaiting) store.clearGame();
+    else abortGame(props.gameId);
+}
 
 watch([() => game.status.state, () => store.game], ([state]) => {
     store.setFinished(state !== "ongoing");
@@ -51,7 +59,11 @@ watch([() => game.status.state, () => store.game], ([state]) => {
         :is-your-turn="isYourTurn"
         :is-finished="result !== null"
     >
-        <Button severity="danger" variant="outlined" @click="confirmResign(() => resignGame(gameId))">
+        <Button v-if="game.canAbort" severity="danger" variant="outlined" @click="confirmAbort(abort)">
+            <Times />
+            Abort
+        </Button>
+        <Button v-else severity="danger" variant="outlined" @click="confirmResign(() => resignGame(gameId))">
             <Flag />
             Resign
         </Button>

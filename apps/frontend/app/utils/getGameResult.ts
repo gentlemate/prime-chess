@@ -22,6 +22,10 @@ export default function (
 ): { title: string; reason: string; severity: "success" | "danger" | "info" } | null {
     if (status.state === "ongoing") return null;
 
+    if (status.state === "aborted") {
+        return { title: "Game aborted", reason: "Nobody wins, and the game does not count", severity: "info" };
+    }
+
     if (status.state === "draw") {
         return { title: "Draw", reason: drawReasons[status.reason], severity: "info" };
     }

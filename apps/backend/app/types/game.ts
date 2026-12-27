@@ -20,6 +20,8 @@ export interface Game {
     chess: Chess;
     players: (Identity | null)[];
     clock: GameClock | null;
+    firstMoveDeadline: number | null;
+    firstMoveTimeout: NodeJS.Timeout | undefined;
     drawOfferIndex: number | null;
     rematchOfferIndex: number | null;
     rematchGameId: string | null;

@@ -130,6 +130,31 @@ test.group("Games", () => {
         move.assertStatus(409);
     });
 
+    test("abort a game until both players have moved", async ({ client, assert }) => {
+        const gameId = await startGame(client);
+        await play(client, gameId, ["e2e4"]);
+        const refused = await post(client, `/games/${gameId}/abort`, stranger);
+        const response = await post(client, `/games/${gameId}/abort`, black);
+        const move = await post(client, `/games/${gameId}/move`, black, { from: "e7", to: "e5" });
+        const rematch = await post(client, `/games/${gameId}/rematch`, white);
+
+        refused.assertStatus(403);
+        assert.deepEqual(response.body().outcome, { state: "aborted" });
+        assert.isNull(response.body().firstMoveTime);
+        move.assertStatus(409);
+        rematch.assertStatus(409);
+    });
+
+    test("refuse to abort once both players have moved", async ({ client, assert }) => {
+        const gameId = await startGame(client);
+        await play(client, gameId, ["e2e4", "e7e5"]);
+        const response = await post(client, `/games/${gameId}/abort`, white);
+        const joined = await post(client, `/games/${gameId}/join`, white);
+
+        response.assertStatus(409);
+        assert.isNull(joined.body().session.outcome);
+    });
+
     test("end the game when a draw offer is accepted", async ({ client, assert }) => {
         const gameId = await startGame(client);
         const offer = await post(client, `/games/${gameId}/draw`, white);
