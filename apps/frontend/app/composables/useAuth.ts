@@ -31,6 +31,10 @@ export function useAuth() {
 
         if (error instanceof ApiError && error.status === 400) return { form: "Wrong email, username or password." };
 
+        if (error instanceof ApiError && error.status === 429) {
+            return { form: "Too many attempts. Try again in a few minutes." };
+        }
+
         console.error("Failed to reach the account.", error);
         return { form: "Something went wrong. Try again in a moment." };
     }

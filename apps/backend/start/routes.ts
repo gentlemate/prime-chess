@@ -8,13 +8,14 @@
 */
 
 import router from "@adonisjs/core/services/router";
+import { throttleLogin, throttleRegister } from "#start/limiter";
 
 const AuthController = () => import("#controllers/auth_controller");
 const GamesController = () => import("#controllers/games_controller");
 const PlayersController = () => import("#controllers/players_controller");
 
-router.post("/auth/register", [AuthController, "register"]);
-router.post("/auth/login", [AuthController, "login"]);
+router.post("/auth/register", [AuthController, "register"]).use(throttleRegister);
+router.post("/auth/login", [AuthController, "login"]).use(throttleLogin);
 router.post("/auth/logout", [AuthController, "logout"]);
 router.post("/auth/guest", [AuthController, "guest"]);
 router.get("/auth/me", [AuthController, "me"]);

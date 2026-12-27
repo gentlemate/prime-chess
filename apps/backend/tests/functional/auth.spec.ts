@@ -1,5 +1,6 @@
 import { test } from "@japa/runner";
 import identityConfig from "#config/identity";
+import limiter from "@adonisjs/limiter/services/main";
 import testUtils from "@adonisjs/core/services/test_utils";
 
 const { sessionCookie } = identityConfig;
@@ -7,6 +8,7 @@ const account = { username: "Alice_1", email: "Alice@Example.com", password: "pa
 
 test.group("Auth", (group) => {
     group.each.setup(() => testUtils.db().truncate());
+    group.each.setup(() => limiter.clear());
 
     test("register then stay signed in", async ({ client, assert }) => {
         const response = await client.post("/auth/register").json(account);
@@ -63,6 +65,34 @@ test.group("Auth", (group) => {
 
         const unknown = await client.post("/auth/login").json({ identifier: "bob", password: account.password });
         unknown.assertStatus(400);
+    });
+
+    test("block an account after too many wrong passwords", async ({ client }) => {
+        await client.post("/auth/register").json(account);
+        for (let attempt = 0; attempt < 5; attempt++) {
+            const refused = await client
+                .post("/auth/login")
+                .json({ identifier: account.username, password: "wrong-password" });
+            refused.assertStatus(400);
+        }
+
+        for (const identifier of [account.username, account.email]) {
+            const blocked = await client.post("/auth/login").json({ identifier, password: account.password });
+            blocked.assertStatus(429);
+        }
+
+        const other = await client.post("/auth/login").json({ identifier: "bob", password: account.password });
+        other.assertStatus(400);
+    });
+
+    test("limit the logins and the accounts created from one address", async ({ client }) => {
+        for (const [path, limit] of [
+            ["/auth/login", 20],
+            ["/auth/register", 20],
+        ] as const) {
+            for (let attempt = 0; attempt < limit; attempt++) (await client.post(path).json({})).assertStatus(422);
+            (await client.post(path).json({})).assertStatus(429);
+        }
     });
 
     test("close the session when logging out", async ({ client, assert }) => {

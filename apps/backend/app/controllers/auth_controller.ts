@@ -1,9 +1,12 @@
 import User from "#models/user";
 import identityConfig from "#config/identity";
 import { ensureIdentity } from "#services/identity";
+import limiter from "@adonisjs/limiter/services/main";
 import type { Account } from "@primechess/types";
 import type { HttpContext } from "@adonisjs/core/http";
 import { loginValidator, registerValidator } from "#validators/auth";
+
+const failedLogins = { requests: 5, duration: "15 mins", blockDuration: "15 mins" };
 
 export default class AuthController {
     async register(ctx: HttpContext) {
@@ -19,7 +22,14 @@ export default class AuthController {
             .orWhereRaw("lower(username) = ?", [identifier])
             .first();
 
-        return this.openSession(ctx, await User.verifyCredentials(user?.email ?? identifier, password));
+        const [error, verifiedUser] = await limiter
+            .use(failedLogins)
+            .penalize(`login_${ctx.request.ip()}_${user?.id ?? identifier}`, () =>
+                User.verifyCredentials(user?.email ?? identifier, password),
+            );
+        if (error) throw error;
+
+        return this.openSession(ctx, verifiedUser);
     }
 
     async logout({ auth, response }: HttpContext) {
