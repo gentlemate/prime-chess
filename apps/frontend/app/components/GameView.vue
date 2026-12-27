@@ -200,6 +200,7 @@ onBeforeUnmount(() => {
             :rating-change="ratingChange"
         >
             <template v-if="$slots.rematch" #actions><slot name="rematch" /></template>
+            <template v-if="$slots.newGame" #newGame><slot name="newGame" /></template>
         </GameResultDialog>
     </div>
 </template>

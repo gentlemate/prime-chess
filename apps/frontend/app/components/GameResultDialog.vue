@@ -45,18 +45,17 @@ const visible = defineModel<boolean>("visible", { required: true });
             <Tag v-if="ratingChange !== null" :severity="ratingChange < 0 ? 'danger' : 'success'">
                 {{ formatRatingChange(ratingChange) }} rating
             </Tag>
-            <div class="mt-5 grid w-full grid-cols-2 gap-2">
-                <div v-if="$slots.actions" class="col-span-2"><slot name="actions" /></div>
-                <Button
-                    class="font-semibold!"
-                    :severity="$slots.actions ? 'secondary' : undefined"
-                    :variant="$slots.actions ? 'outlined' : undefined"
-                    @click="navigateTo('/play')"
-                >
-                    <Bolt />
-                    New game
+            <div class="mt-5 flex w-full flex-wrap items-start gap-2">
+                <div v-if="$slots.actions" class="basis-full"><slot name="actions" /></div>
+                <slot name="newGame">
+                    <Button class="flex-1 basis-2/5 font-semibold!" @click="navigateTo('/play')">
+                        <Bolt />
+                        New game
+                    </Button>
+                </slot>
+                <Button severity="secondary" variant="outlined" class="flex-1 basis-2/5" @click="visible = false">
+                    View board
                 </Button>
-                <Button severity="secondary" variant="outlined" @click="visible = false">View board</Button>
             </div>
         </div>
     </Dialog>

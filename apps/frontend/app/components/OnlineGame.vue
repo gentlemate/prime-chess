@@ -9,7 +9,26 @@ const props = defineProps<{
 
 const game = reactive(useOnlineGame(props.gameId));
 const { confirmAbort, confirmResign } = useLeaveGame();
+const { isSearching, hasSearchError, search, stopSearching } = useMatchmaking();
 const drawOfferHint = `Available after ${drawOfferMoveCount / 2} moves each`;
+
+const isFinished = computed<boolean>(() => game.playerIndex !== undefined && game.status.state !== "ongoing");
+const isRematchIdle = computed<boolean>(
+    () => game.canRematch && !game.rematchGameId && !game.isRematchOffered && !game.isRematchReceived,
+);
+const newGame = computed(() => ({
+    label: game.status.state === "aborted" && game.isPublic ? "Find an opponent" : "New game",
+    isSecondary: game.canRematch,
+    isSearching: isSearching.value,
+    hasError: hasSearchError.value,
+}));
+
+async function searchNewGame(): Promise<void> {
+    const { isPublic, isSpectating, variant, timeControl, isRated } = game;
+
+    if (isPublic && !isSpectating && timeControl) await search({ variant, timeControl, isRated, ratingRange: null });
+    else await navigateTo("/play");
+}
 
 useGameTitle(game);
 </script>
@@ -59,11 +78,22 @@ useGameTitle(game);
             </div>
             <ConfirmModal />
         </template>
-        <template v-else-if="game.canRematch" #actions>
-            <GameRematch :game="game" />
+        <template v-else-if="isFinished || game.canRematch" #actions>
+            <div :class="['grid gap-2', { 'grid-cols-2': isFinished && isRematchIdle && !newGame.isSearching }]">
+                <GameRematch v-if="game.canRematch" :game="game" />
+                <NewGame v-if="isFinished" v-bind="newGame" @search="searchNewGame" @cancel="stopSearching" />
+            </div>
         </template>
         <template v-if="game.canRematch" #rematch>
             <GameRematch :game="game" />
+        </template>
+        <template #newGame>
+            <NewGame
+                v-bind="newGame"
+                :class="['flex-1', newGame.isSearching ? 'basis-full' : 'basis-2/5']"
+                @search="searchNewGame"
+                @cancel="stopSearching"
+            />
         </template>
     </GameView>
 </template>

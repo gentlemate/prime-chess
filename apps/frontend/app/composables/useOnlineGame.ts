@@ -34,6 +34,7 @@ export function useOnlineGame(gameId: string) {
         () => session.value?.players.map((player) => player?.ratingChange ?? null) ?? [],
     );
     const isRated = computed<boolean>(() => session.value?.isRated === true);
+    const isPublic = computed<boolean>(() => session.value?.isPublic === true);
     const isPlayer = computed<boolean>(() => playerIndex.value !== undefined);
     const isSpectating = computed<boolean>(() => session.value !== null && !isPlayer.value);
     const canChat = computed<boolean>(() => isPlayer.value && session.value?.hasStarted === true);
@@ -231,6 +232,7 @@ export function useOnlineGame(gameId: string) {
         playerRatings,
         ratingChanges,
         isRated,
+        isPublic,
         isMissing,
         isWaiting,
         isPlaying,
