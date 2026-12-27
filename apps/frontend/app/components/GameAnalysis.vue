@@ -8,13 +8,7 @@ const props = defineProps<{
     game: ChessGame;
     analysis: UnwrapNestedRefs<ReturnType<typeof useGameAnalysis>>;
     playerNames: string[];
-    previewedMove: { lineIndex: number; moveIndex: number } | null;
-}>();
-
-const emit = defineEmits<{
-    (e: "goToMove", index: number): void;
-    (e: "showLineMove", lineIndex: number, moveIndex: number): void;
-    (e: "closeLine"): void;
+    variation: UnwrapNestedRefs<ReturnType<typeof useVariation>>;
 }>();
 
 const accuracyColors = [
@@ -116,22 +110,33 @@ const activeMove = computed(() => {
                     <strong class="text-white">{{ activeMove.betterMove }}</strong> was better
                 </p>
             </section>
+
+            <VariationMoves
+                v-if="variation.algebraicMoves.length > 0"
+                :algebraic-moves="variation.algebraicMoves"
+                :first-halfmove-index="game.activeHalfmoveIndex + 1"
+                :active-move-count="variation.lineMove ? null : variation.moveCount"
+                @show-move="variation.showMove"
+                @close="variation.close"
+            />
         </div>
 
         <template v-if="activeMove && !analysis.isAnalyzing">
             <EngineLines
-                :position="analysis.activePosition!"
+                :position="variation.position"
                 :is-fischer-random="analysis.isFischerRandom"
-                :active-move="previewedMove"
-                @show-move="(lineIndex, moveIndex) => emit('showLineMove', lineIndex, moveIndex)"
-                @close="emit('closeLine')"
+                :active-move="variation.lineMove"
+                :has-error="variation.hasError"
+                @show-move="variation.showLineMove"
+                @close="variation.showMove(variation.moveCount)"
+                @retry="variation.analyzePosition"
             />
 
             <EvaluationChart
                 :analysis="analysis.result!"
                 :algebraic-moves="game.algebraicMoves"
                 :active-halfmove-index="game.activeHalfmoveIndex"
-                @go-to-move="emit('goToMove', $event)"
+                @go-to-move="variation.goToMove"
             />
 
             <section class="grid gap-4" aria-label="Accuracy">

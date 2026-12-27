@@ -3,21 +3,23 @@ import Times from "@primeicons/vue/times";
 import type { AnalyzedPosition } from "~/types/GameAnalysis";
 
 const props = defineProps<{
-    position: AnalyzedPosition;
+    position: AnalyzedPosition | null;
     isFischerRandom: boolean;
     activeMove: { lineIndex: number; moveIndex: number } | null;
+    hasError: boolean;
 }>();
 
 const emit = defineEmits<{
     (e: "showMove", lineIndex: number, moveIndex: number): void;
     (e: "close"): void;
+    (e: "retry"): void;
 }>();
 
 const lines = computed(() =>
-    props.position.lines.map((line) => ({
+    (props.position?.lines ?? []).map((line) => ({
         score: getScoreLabel(line),
         isWhiteAhead: line.whiteChance >= 50,
-        moves: getAlgebraicLine(props.position.fen, line.moves, props.isFischerRandom),
+        moves: getAlgebraicLine(props.position!.fen, line.moves, props.isFischerRandom),
     })),
 );
 
@@ -29,7 +31,12 @@ const isActive = (lineIndex: number, moveIndex: number): boolean =>
     <section class="grid gap-2" aria-label="Best lines">
         <h4 class="font-semibold text-white">Best lines</h4>
         <div class="min-h-21 text-sm">
-            <p v-if="lines.length === 0" class="text-surface-400">The game ends here.</p>
+            <div v-if="hasError" class="text-surface-300 flex flex-wrap items-center gap-3">
+                The analysis failed.
+                <Button size="small" severity="secondary" variant="outlined" @click="emit('retry')">Try again</Button>
+            </div>
+            <p v-else-if="!position" class="text-surface-400" aria-live="polite">Analyzing the position</p>
+            <p v-else-if="lines.length === 0" class="text-surface-400">The game ends here.</p>
             <ol v-else class="grid gap-1.5">
                 <li v-for="(line, lineIndex) in lines" :key="lineIndex" class="flex items-start gap-2">
                     <span

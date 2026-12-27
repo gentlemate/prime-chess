@@ -64,7 +64,7 @@ export function useGameAnalysis(game: ChessGame) {
     }
 
     async function analyzePosition(
-        { fen, checkedSquare }: HistoryEntry,
+        { fen, checkedSquare }: Pick<HistoryEntry, "fen" | "checkedSquare">,
         signal: AbortSignal,
     ): Promise<AnalyzedPosition> {
         const { lines } = await StockfishService.search(
@@ -131,6 +131,7 @@ export function useGameAnalysis(game: ChessGame) {
         result,
         activePosition,
         analyze,
+        analyzePosition,
         cancel,
     };
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import Eye from "@primeicons/vue/eye";
 import Stopwatch from "@primeicons/vue/stopwatch";
+import type { PromotionPiece } from "@primechess/types";
 import type { ChessGame } from "~/types/ChessGame";
 
 const props = defineProps<{
@@ -11,11 +12,10 @@ const props = defineProps<{
 const store = useChessStore();
 const { clocks, firstMoveTime } = useGameClock(props.game);
 const analysis = reactive(useGameAnalysis(props.game));
-const linePreview = reactive(useLinePreview(props.game, analysis));
-useMoveKeys(linePreview);
+const variation = reactive(useVariation(props.game, analysis));
+useMoveKeys(variation);
 
 const isReadOnly = computed<boolean>(() => props.game.isReview === true || props.game.isSpectating === true);
-const isFirstMove = computed<boolean>(() => props.game.activeHalfmoveIndex === 0);
 const isLastMove = computed<boolean>(() => props.game.activeHalfmoveIndex === props.game.algebraicMoves.length);
 
 const result = computed(() => getGameResult(props.game.status, props.playerIndex));
@@ -29,7 +29,7 @@ let resultTimeout: ReturnType<typeof setTimeout> | undefined;
 const sides = computed(() => {
     const colors: string[] = ["w", "b"];
     const front: number = props.game.playerInFrontIndex;
-    const material = linePreview.preview?.material ?? props.game.material;
+    const material = variation.view?.material ?? props.game.material;
 
     return [1 - front, front].map((index) => ({
         color: colors[index]!,
@@ -45,7 +45,7 @@ const sides = computed(() => {
 });
 
 const pastMoveLabel = computed<string | null>(() => {
-    if (linePreview.preview) return linePreview.preview.label;
+    if (variation.view?.label) return variation.view.label;
 
     const halfmoveIndex: number = props.game.activeHalfmoveIndex;
     const algebraic: string | undefined = props.game.algebraicMoves[halfmoveIndex - 1];
@@ -61,12 +61,17 @@ const playerNames = computed<string[]>(() =>
     ),
 );
 const suggestedMove = computed<{ from: string; to: string } | null>(() => {
-    const move: string | null | undefined = linePreview.preview
-        ? linePreview.preview.nextMove
-        : analysis.activePosition?.lines[0]?.moves[0];
+    const move: string | null = variation.suggestedMove;
 
     return move ? { from: move.slice(0, 2), to: move.slice(2, 4) } : null;
 });
+const canPlayVariation = computed<boolean>(() => activeTab.value === "analysis" && variation.view !== null);
+
+function tryMove(from: string, to: string, promotion?: PromotionPiece): void {
+    if (canPlayVariation.value) variation.playMove(from, to, promotion);
+    else props.game.tryMove(from, to, promotion);
+}
+
 const asideEl = ref<HTMLElement | null>(null);
 
 async function openAnalysis(): Promise<void> {
@@ -96,6 +101,10 @@ watch(
 
 watch([receivedMessageCount, activeTab], ([count, tab]) => {
     if (tab === "chat") seenMessageCount.value = count;
+});
+
+watch(activeTab, (tab) => {
+    if (tab === "moves") variation.close();
 });
 
 const ratingChange = computed<number | null>(() =>
@@ -131,24 +140,24 @@ onBeforeUnmount(() => {
             <PlayerBar v-bind="sides[0]!" />
             <div class="flex w-full gap-2">
                 <EvaluationBar
-                    v-if="analysis.activePosition"
-                    :evaluation="linePreview.preview?.evaluation ?? analysis.activePosition"
+                    v-if="variation.evaluation"
+                    :evaluation="variation.evaluation"
                     :is-white-in-front="game.playerInFrontIndex === 0"
                 />
                 <div class="aspect-square min-w-0 flex-1 overflow-hidden rounded-xl">
                     <Chessboard
                         :rows="game.rows"
                         :columns="game.columns"
-                        :squares="linePreview.preview?.squares ?? game.squares"
+                        :squares="variation.view?.squares ?? game.squares"
                         :player-in-front-direction="game.playerInFrontDirection"
-                        :legal-moves="game.legalMoves"
-                        :can-move="game.canMove"
+                        :legal-moves="canPlayVariation ? variation.view?.legalMoves : game.legalMoves"
+                        :can-move="canPlayVariation || game.canMove"
                         :premoves="game.canPremove ? game.premoves : undefined"
                         :premove="game.premove"
-                        :active-move="linePreview.preview ? linePreview.preview.activeMove : game.activeMove"
-                        :checked-square="linePreview.preview ? linePreview.preview.checkedSquare : game.checkedSquare"
+                        :active-move="variation.view ? variation.view.activeMove : game.activeMove"
+                        :checked-square="variation.view ? variation.view.checkedSquare : game.checkedSquare"
                         :arrow="suggestedMove"
-                        @try-move="game.tryMove"
+                        @try-move="tryMove"
                         @premove="(from, to) => game.setPremove?.(from, to)"
                         @cancel-premove="game.cancelPremove?.()"
                     />
@@ -212,7 +221,7 @@ onBeforeUnmount(() => {
                                 <GameMoves
                                     :game="game"
                                     :grades="analysis.result?.moves"
-                                    @go-to-move="linePreview.goToMove"
+                                    @go-to-move="variation.goToMove"
                                 />
                             </TabPanel>
                             <TabPanel v-if="game.canChat" value="chat" class="flex min-h-0 flex-1 flex-col">
@@ -228,29 +237,26 @@ onBeforeUnmount(() => {
                                     :game="game"
                                     :analysis="analysis"
                                     :player-names="playerNames"
-                                    :previewed-move="linePreview.activeMove"
-                                    @go-to-move="linePreview.goToMove"
-                                    @show-line-move="linePreview.showMove"
-                                    @close-line="linePreview.close"
+                                    :variation="variation"
                                 />
                             </TabPanel>
                         </TabPanels>
                     </Tabs>
-                    <GameMoves v-else :game="game" @go-to-move="linePreview.goToMove" />
+                    <GameMoves v-else :game="game" @go-to-move="variation.goToMove" />
                 </template>
             </Card>
 
             <Controls
-                :is-first-move="isFirstMove && !linePreview.preview"
-                :is-last-move="linePreview.preview ? !linePreview.preview.nextMove : isLastMove"
+                :is-first-move="variation.isFirstMove"
+                :is-last-move="variation.isLastMove"
                 @spin-chessboard="game.spinChessboard"
-                @go-to-first-move="linePreview.goToFirstMove"
-                @go-to-previous-move="linePreview.goToPreviousMove"
-                @go-to-next-move="linePreview.goToNextMove"
-                @go-to-last-move="linePreview.goToLastMove"
+                @go-to-first-move="variation.goToFirstMove"
+                @go-to-previous-move="variation.goToPreviousMove"
+                @go-to-next-move="variation.goToNextMove"
+                @go-to-last-move="variation.goToLastMove"
             />
 
-            <slot name="actions" :is-last-move="isLastMove && !linePreview.preview" />
+            <slot name="actions" :is-last-move="isLastMove && !variation.isActive" />
         </aside>
 
         <GameResultDialog
