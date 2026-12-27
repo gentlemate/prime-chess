@@ -6,3 +6,4 @@ apps/backend/build
 apps/backend/.adonisjs
 apps/frontend/.output
 packages/chess-lib/src/coordinates/Directions.ts
+apps/frontend/public/stockfish/*.js
