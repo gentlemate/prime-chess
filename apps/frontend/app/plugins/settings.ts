@@ -9,25 +9,27 @@ export default defineNuxtPlugin(() => {
     });
 
     if (storedSettings.value) {
-        const { chessboardColor, chessboardSpin, pieceAnimation } = storedSettings.value;
+        const { chessboardColor, pieceAnimation, autoQueen, chessboardSpin } = storedSettings.value;
 
         userSettings.value = {
             ...userSettings.value,
             chessboardColor:
                 getColors().find((color) => color.name === chessboardColor) ?? userSettings.value.chessboardColor,
-            chessboardSpin: chessboardSpin ?? userSettings.value.chessboardSpin,
             pieceAnimation: pieceAnimation ?? userSettings.value.pieceAnimation,
+            autoQueen: autoQueen ?? userSettings.value.autoQueen,
+            chessboardSpin: chessboardSpin ?? userSettings.value.chessboardSpin,
         };
     }
 
     if (import.meta.client) {
         watch(
             userSettings,
-            ({ chessboardColor, chessboardSpin, pieceAnimation }) => {
+            ({ chessboardColor, pieceAnimation, autoQueen, chessboardSpin }) => {
                 storedSettings.value = {
                     chessboardColor: chessboardColor.name,
-                    chessboardSpin,
                     pieceAnimation,
+                    autoQueen,
+                    chessboardSpin,
                 };
             },
             { deep: true },

@@ -31,6 +31,7 @@ const boardEl = ref<HTMLElement | null>(null);
 const fromSquare = ref<string | null>(null);
 const promotion = ref<{ from: string; to: string; color: string; columnIndex: number; isAtTop: boolean } | null>(null);
 
+const { isAutoQueenEnabled } = useSettings();
 const { skipNextAnimation } = usePieceAnimation(
     boardEl,
     () => props.squares,
@@ -70,6 +71,11 @@ const requestMove = (from: string, to: string): boolean => {
     );
 
     if (piece?.name === "p" && (rowIndex === 0 || rowIndex === props.rows.length - 1)) {
+        if (isAutoQueenEnabled()) {
+            emit("tryMove", from, to, "q");
+            return true;
+        }
+
         promotion.value = {
             from,
             to,

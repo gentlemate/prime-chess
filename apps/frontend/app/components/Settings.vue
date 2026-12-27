@@ -5,14 +5,17 @@ const {
     getColors,
     getChessboardColor,
     setChessboardColor,
-    isChessboardSpinAutomatic,
-    toggleChessboardSpin,
     isPieceAnimationEnabled,
     togglePieceAnimation,
+    isAutoQueenEnabled,
+    toggleAutoQueen,
+    isChessboardSpinAutomatic,
+    toggleChessboardSpin,
 } = useSettings();
 
 const toggles = computed(() => [
     { label: "Animate pieces", isEnabled: isPieceAnimationEnabled(), toggle: togglePieceAnimation },
+    { label: "Always promote to queen", isEnabled: isAutoQueenEnabled(), toggle: toggleAutoQueen },
     { label: "Flip board after each move", isEnabled: isChessboardSpinAutomatic(), toggle: toggleChessboardSpin },
 ]);
 </script>

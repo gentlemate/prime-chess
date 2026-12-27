@@ -28,8 +28,9 @@ const colorClassNames: SquareColors[] = [
 
 const defaultSettings: UserSettings = {
     chessboardColor: colorClassNames.find((color) => color.name === "blue") ?? colorClassNames[0]!,
-    chessboardSpin: false,
     pieceAnimation: true,
+    autoQueen: false,
+    chessboardSpin: false,
 };
 
 export function useSettings() {
@@ -54,20 +55,28 @@ export function useSettings() {
         userSettings.value.chessboardColor = colors;
     };
 
-    const isChessboardSpinAutomatic = (): boolean => {
-        return userSettings.value.chessboardSpin;
-    };
-
-    const toggleChessboardSpin = (): void => {
-        userSettings.value.chessboardSpin = !userSettings.value.chessboardSpin;
-    };
-
     const isPieceAnimationEnabled = (): boolean => {
         return userSettings.value.pieceAnimation;
     };
 
     const togglePieceAnimation = (): void => {
         userSettings.value.pieceAnimation = !userSettings.value.pieceAnimation;
+    };
+
+    const isAutoQueenEnabled = (): boolean => {
+        return userSettings.value.autoQueen;
+    };
+
+    const toggleAutoQueen = (): void => {
+        userSettings.value.autoQueen = !userSettings.value.autoQueen;
+    };
+
+    const isChessboardSpinAutomatic = (): boolean => {
+        return userSettings.value.chessboardSpin;
+    };
+
+    const toggleChessboardSpin = (): void => {
+        userSettings.value.chessboardSpin = !userSettings.value.chessboardSpin;
     };
 
     return {
@@ -77,9 +86,11 @@ export function useSettings() {
         getColors,
         getChessboardColor,
         setChessboardColor,
-        isChessboardSpinAutomatic,
-        toggleChessboardSpin,
         isPieceAnimationEnabled,
         togglePieceAnimation,
+        isAutoQueenEnabled,
+        toggleAutoQueen,
+        isChessboardSpinAutomatic,
+        toggleChessboardSpin,
     };
 }
