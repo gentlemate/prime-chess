@@ -6,6 +6,8 @@ import { defineConfig } from "@adonisjs/core/http";
  */
 export const http = defineConfig({
     generateRequestId: true,
+    trustProxy: ["loopback", "uniquelocal"],
+    getIp: (request, getDefaultIp) => request.header("cf-connecting-ip") ?? getDefaultIp(),
     allowMethodSpoofing: false,
 
     /**

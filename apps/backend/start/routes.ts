@@ -14,6 +14,8 @@ const AuthController = () => import("#controllers/auth_controller");
 const GamesController = () => import("#controllers/games_controller");
 const PlayersController = () => import("#controllers/players_controller");
 
+router.get("/health", () => ({ status: "ok" }));
+
 router.post("/auth/register", [AuthController, "register"]).use(throttleRegister);
 router.post("/auth/login", [AuthController, "login"]).use(throttleLogin);
 router.post("/auth/logout", [AuthController, "logout"]);

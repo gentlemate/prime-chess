@@ -10,6 +10,7 @@
 */
 
 import "reflect-metadata";
+import { createSiteServer } from "#services/site";
 import { Ignitor, prettyPrintError } from "@adonisjs/core";
 
 /**
@@ -29,6 +30,8 @@ const IMPORTER = (filePath: string) => {
     return import(filePath);
 };
 
+const sitePath: string | undefined = process.env.SITE_PATH;
+
 new Ignitor(APP_ROOT, { importer: IMPORTER })
     .tap((app) => {
         app.booting(async () => {
@@ -38,7 +41,7 @@ new Ignitor(APP_ROOT, { importer: IMPORTER })
         app.listenIf(app.managedByPm2, "SIGINT", () => app.terminate());
     })
     .httpServer()
-    .start()
+    .start(sitePath ? await createSiteServer(sitePath) : undefined)
     .catch((error) => {
         process.exitCode = 1;
         prettyPrintError(error);

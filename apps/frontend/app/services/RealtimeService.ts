@@ -139,7 +139,7 @@ export class RealtimeService {
         if (this.socket) return this.socket;
 
         const { $apiBaseUrl } = useNuxtApp();
-        const socket: RealtimeSocket = io($apiBaseUrl, {
+        const socket: RealtimeSocket = io(new URL($apiBaseUrl, window.location.origin).origin, {
             autoConnect: false,
             withCredentials: true,
             transports: ["websocket", "polling"],
