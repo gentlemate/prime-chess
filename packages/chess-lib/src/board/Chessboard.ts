@@ -14,6 +14,7 @@ import { King } from "../pieces/King";
 import { Square } from "./Square";
 import { Player } from "../players/Player";
 import { Move } from "../moves/Move";
+import { Capture } from "../moves/Capture";
 import { Castling } from "../moves/Castling";
 import { PieceDTO } from "../dto/PieceDTO";
 import { MoveDTO } from "../dto/MoveDTO";
@@ -148,16 +149,16 @@ export class Chessboard {
         let square: Square | null = fromSquare;
 
         while ((square = this.getSquareByDirection(square, direction))) {
-            if (!ignoredSquareNames.includes(square.name)) {
-                if (!square.isEmpty()) {
-                    return false;
-                }
+            if (!square.isEmpty() && !ignoredSquareNames.includes(square.name)) {
+                return false;
+            }
 
-                if (fromSquare.isOccupiedByPieceName(PieceName.King)) {
-                    const move: Move = new Move(fromSquare, square);
-                    if (this.isCheckedByMoving(player, move)) {
-                        return false;
-                    }
+            if (fromSquare.isOccupiedByPieceName(PieceName.King)) {
+                const move: Move = square.isEmpty()
+                    ? new Move(fromSquare, square)
+                    : new Capture(fromSquare, square, square.piece);
+                if (this.isCheckedByMoving(player, move)) {
+                    return false;
                 }
             }
 

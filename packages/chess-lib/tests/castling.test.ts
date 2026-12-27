@@ -38,6 +38,16 @@ describe("Castling", () => {
         expect(game.isLegalMove("e8", "c8")).toBe(true);
     });
 
+    it("should not castle when the king passes through its rook on an attacked square", () => {
+        const attacked = chess.fischerRandomFromFen("1k1r4/8/8/6B1/8/8/8/4K3 b k - 0 1");
+        expect(attacked.isLegalMove("b8", "g8")).toBe(false);
+        expect(attacked.isLegalMove("b8", "d8")).toBe(false);
+        expect(attacked.toFen()).toBe("1k1r4/8/8/6B1/8/8/8/4K3 b k - 0 1");
+
+        const safe = chess.fischerRandomFromFen("1k1r4/8/8/8/8/8/8/4K3 b k - 0 1");
+        expect(safe.isLegalMove("b8", "g8")).toBe(true);
+    });
+
     it("should keep Fischer Random castling when the game is created from a FEN record", () => {
         const game = chess.fischerRandomFromFen("1r4kr/pppppppp/8/8/8/8/PPPPPPPP/1R4KR w KQkq - 0 1");
         expect(game.isLegalMove("g1", "b1")).toBe(true);
