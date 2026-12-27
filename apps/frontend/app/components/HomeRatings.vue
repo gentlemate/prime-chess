@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { speedCategories, type Account, type Profile } from "@primechess/types";
+import { gsap } from "gsap";
 
 const props = defineProps<{
     account: Account;
 }>();
 
 const recentCount = 30;
+
+const isHydrating: boolean = useNuxtApp().isHydrating ?? false;
+const sectionEl = ref<HTMLElement | null>(null);
+let reveal: (() => void) | null = null;
 
 const { data: profile, error } = useApi<Profile>(`/players/${props.account.username}`);
 
@@ -22,12 +27,38 @@ const ratings = computed(() => {
         ),
     }));
 });
+
+useAnimations(sectionEl, () => {
+    let animation: gsap.core.Tween | null = null;
+
+    reveal = () => {
+        if (!sectionEl.value) return;
+
+        animation = gsap.from(sectionEl.value.children, {
+            y: 18,
+            opacity: 0,
+            duration: 0.45,
+            ease: "power3.out",
+            stagger: 0.07,
+            clearProps: "transform,opacity",
+        });
+    };
+    if (!isHydrating) reveal();
+
+    return () => {
+        reveal = null;
+        animation?.revert();
+    };
+});
+
+watch(profile, () => reveal?.(), { flush: "post", once: true });
 </script>
 
 <template>
     <Message v-if="error" severity="error">Your ratings could not be loaded. Try again in a moment.</Message>
     <section
         v-else-if="profile"
+        ref="sectionEl"
         class="grid grid-cols-[minmax(0,1fr)] gap-5 sm:grid-cols-2 xl:grid-cols-4"
         aria-label="Your ratings"
     >
