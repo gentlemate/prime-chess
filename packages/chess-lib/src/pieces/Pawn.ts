@@ -60,6 +60,21 @@ export class Pawn extends Piece {
         return [...moves, ...this.getEnPassantCapture(player, fromSquare, chessboard, enPassantTarget)];
     }
 
+    getPremoveSquares(player: Player, fromSquare: Square, chessboard: Chessboard): Square[] {
+        const squares: Square[] = this.getSquaresByDirections(
+            fromSquare,
+            [player.direction, ...player.pawnCaptureDirections],
+            chessboard,
+        );
+
+        if (Pawn.isInitialPosition(fromSquare.position, player.direction, chessboard)) {
+            const toSquare: Square | null = chessboard.getSquareByDirection(fromSquare, player.direction, 2);
+            if (toSquare) squares.push(toSquare);
+        }
+
+        return squares;
+    }
+
     getEnPassantCapture(
         player: Player,
         fromSquare: Square,

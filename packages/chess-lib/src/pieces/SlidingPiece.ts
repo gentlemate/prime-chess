@@ -35,4 +35,17 @@ export abstract class SlidingPiece extends Piece {
 
         return moves;
     }
+
+    getPremoveSquares(player: Player, fromSquare: Square, chessboard: Chessboard): Square[] {
+        const squares: Square[] = [];
+
+        for (const direction of this.directions) {
+            let toSquare: Square | null = fromSquare;
+            while ((toSquare = chessboard.getSquareByDirection(toSquare, direction))) {
+                squares.push(toSquare);
+            }
+        }
+
+        return squares;
+    }
 }

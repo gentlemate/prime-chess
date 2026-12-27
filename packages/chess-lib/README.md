@@ -82,6 +82,14 @@ It returns :
 const lastMove: Move | null = game.cancelLastMove();
 ```
 
+### Get the premoves
+
+```ts
+const premoves: LegalMoves = game.getPremoves();
+```
+
+`getPremoves` gives the squares that the pieces of the waiting player could reach after the opponent's move. It ignores the pieces in the way, so a premove can still be illegal when its turn comes.
+
 ### Get the captured pieces and the material advantage
 
 ```ts
@@ -135,6 +143,7 @@ interface Chess {
     players: Player[];
     getChessboard(): IChessboard;
     getLegalMoves(): LegalMoves;
+    getPremoves(): LegalMoves;
     getHistory(): HistoryEntry[];
     getActivePlayerIndex(): number;
     getStatus(): GameStatus;

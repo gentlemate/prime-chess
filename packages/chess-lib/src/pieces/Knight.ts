@@ -44,4 +44,8 @@ export class Knight extends Piece {
 
         return moves;
     }
+
+    getPremoveSquares(player: Player, fromSquare: Square, chessboard: Chessboard): Square[] {
+        return this.getSquaresByDirections(fromSquare, Knight.Directions, chessboard);
+    }
 }

@@ -132,6 +132,26 @@ export class Chess {
         }
     }
 
+    getPremoves(): LegalMovesDTO {
+        if (this.status.state !== "ongoing") {
+            return {};
+        }
+
+        const player: Player = this.players[(this.activePlayerIndex + 1) % this.players.length];
+        const premoves: LegalMovesDTO = {};
+
+        for (const square of this.chessboard.squares.values()) {
+            if (!square.piece || !square.isOccupiedByAlly(player.color)) continue;
+
+            const toSquares = square.piece.getPremoveSquares(player, square, this.chessboard);
+            if (toSquares.length === 0) continue;
+
+            premoves[square.name] = Object.fromEntries(toSquares.map((toSquare) => [toSquare.name, true]));
+        }
+
+        return premoves;
+    }
+
     getStatus(): GameStatus {
         return this.status;
     }

@@ -80,6 +80,16 @@ export class King extends Piece {
         return moves;
     }
 
+    getPremoveSquares(player: Player, fromSquare: Square, chessboard: Chessboard): Square[] {
+        const castlingSquares: Square[] = [CastlingSide.Kingside, CastlingSide.Queenside]
+            .filter((side) => player.castlingRights[side])
+            .flatMap((side) => [player.castlingSquares[side].king.to, player.castlingSquares[side].rook.from])
+            .map((squareName) => chessboard.getSquareByName(squareName))
+            .filter((square): square is Square => square !== null && square !== fromSquare);
+
+        return [...this.getSquaresByDirections(fromSquare, King.Directions, chessboard), ...castlingSquares];
+    }
+
     static getCastlingDirection(castlingSide: CastlingSide, playerDirection: Direction): Direction | null {
         if (playerDirection.dx === 0 && playerDirection.dy !== 0) {
             return castlingSide === CastlingSide.Kingside ? Directions.Right : Directions.Left;

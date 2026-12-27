@@ -1,3 +1,4 @@
+import { Direction } from "../coordinates/Direction";
 import { PlayerColor } from "../types/PlayerColor";
 import { PieceName } from "../types/PieceName";
 import { Square } from "../board/Square";
@@ -16,6 +17,14 @@ export abstract class Piece {
     abstract getName(): PieceName;
 
     abstract getMoves(player: Player, square: Square, chessboard: Chessboard, enPassantTarget: string | null): Move[];
+
+    abstract getPremoveSquares(player: Player, square: Square, chessboard: Chessboard): Square[];
+
+    protected getSquaresByDirections(square: Square, directions: Direction[], chessboard: Chessboard): Square[] {
+        return directions
+            .map((direction) => chessboard.getSquareByDirection(square, direction))
+            .filter((toSquare) => toSquare !== null);
+    }
 
     toString(): string {
         return this.color === PlayerColor.White ? this.getName().toUpperCase() : this.getName();

@@ -13,6 +13,7 @@ export interface IChess {
     players: PlayerDTO[];
     getChessboard(): IChessboard;
     getLegalMoves(): LegalMovesDTO;
+    getPremoves(): LegalMovesDTO;
     getHistory(): HistoryEntry[];
     getActivePlayerIndex(): number;
     getStatus(): GameStatus;
@@ -29,6 +30,7 @@ function createPublicApi(chess: Chess): IChess {
         players: chess.serializePlayers(),
         getChessboard: () => chessboard.fromFen(chess.chessboard.toFen()),
         getLegalMoves: () => chess.serializeLegalMoves(),
+        getPremoves: () => chess.getPremoves(),
         getHistory: () => [...chess.history],
         getActivePlayerIndex: () => chess.activePlayerIndex,
         getStatus: (): GameStatus => chess.getStatus(),
