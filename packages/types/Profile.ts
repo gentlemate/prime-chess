@@ -63,6 +63,7 @@ export interface RatedGame {
     result: "won" | "drawn" | "lost";
     rating: number;
     ratingChange: number;
+    opening: string | null;
     endedAt: string;
 }
 

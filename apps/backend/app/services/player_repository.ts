@@ -98,7 +98,7 @@ export class PlayerRepository {
 
     async getStatistics(userId: number): Promise<PlayerStatistics> {
         const games = await this.queryGames(userId)
-            .select("endedAt", "whiteUserId", "winner", "ratingCategory", "whiteRating", "blackRating")
+            .select("endedAt", "whiteUserId", "winner", "ratingCategory", "whiteRating", "blackRating", "opening")
             .select("whiteRatingChange", "blackRatingChange")
             .whereNotNull("ratingCategory")
             .whereNotNull("whiteRatingChange")
@@ -184,6 +184,7 @@ export class PlayerRepository {
             result: game.winner === null ? "drawn" : game.winner === (isWhite ? "w" : "b") ? "won" : "lost",
             rating: (isWhite ? game.whiteRating! : game.blackRating!) + ratingChange,
             ratingChange,
+            opening: game.opening?.name.split(":")[0] ?? null,
             endedAt: game.endedAt!.toISO()!,
         };
     }

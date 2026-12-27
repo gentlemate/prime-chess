@@ -2,7 +2,9 @@ import vine from "@vinejs/vine";
 import { DateTime } from "luxon";
 import GameModel from "#models/game";
 import db from "@adonisjs/lucid/services/db";
+import { getOpening } from "@primechess/chess-lib/openings";
 import {
+    ChessVariant,
     openingMoveCount,
     type GameOutcome,
     type SavedGame,
@@ -95,6 +97,7 @@ export class GameRepository {
                 algebraic: move!.algebraic ?? "",
                 time: game.moveTimes[index] ?? null,
             })),
+            opening: game.variant === ChessVariant.Standard ? getOpening(history) : null,
             initialTime: game.timeControl?.initial ?? null,
             increment: game.timeControl?.increment ?? null,
             whiteUserId: white?.userId ?? null,

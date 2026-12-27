@@ -1,6 +1,7 @@
 import { DateTime } from "luxon";
 import User from "#models/user";
 import type { StoredMove } from "../types/game.js";
+import type { Opening } from "@primechess/chess-lib/openings";
 import type { ChessVariant, GameEnd, SessionPlayer, SpeedCategory } from "@primechess/types";
 import { BaseModel, belongsTo, column } from "@adonisjs/lucid/orm";
 import type { BelongsTo } from "@adonisjs/lucid/types/relations";
@@ -19,6 +20,9 @@ export default class Game extends BaseModel {
 
     @column({ prepare: (moves: StoredMove[]) => JSON.stringify(moves) })
     declare moves: StoredMove[];
+
+    @column({ prepare: (opening: Opening | null) => opening && JSON.stringify(opening) })
+    declare opening: Opening | null;
 
     @column()
     declare initialTime: number | null;

@@ -137,6 +137,8 @@ test.group("Players", (group) => {
         assert.lengthOf(rated.classical, 0);
         assert.containsSubset(rated.blitz[0], { playerIndex: isWhite ? 0 : 1, result: isWhite ? "lost" : "won" });
         assert.equal(rated.bullet[0].result, "lost");
+        assert.equal(rated.blitz[0].opening, "Barnes Opening");
+        assert.equal(rated.bullet[0].opening, "King's Pawn Game");
         assert.equal(rated.blitz[0].rating, profile.body().ratings.blitz.value);
         assert.equal(rated.blitz[0].rating - rated.blitz[0].ratingChange, 1200);
     });
