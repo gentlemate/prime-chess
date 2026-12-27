@@ -141,6 +141,12 @@ const periodCounts = computed(() => ({
                             :period="period"
                         />
                         <SpeedsCard :category="category" :counts="periodCounts" :period="period" />
+                        <OpeningsCard
+                            class="xl:col-span-2"
+                            :title="`${getSpeedName(category)} openings`"
+                            :games="periodGames[category]"
+                            :period="period"
+                        />
                     </div>
                     <Message v-else severity="error">
                         The statistics could not be loaded. Try again in a moment.
