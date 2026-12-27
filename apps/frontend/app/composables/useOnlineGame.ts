@@ -1,5 +1,6 @@
 import type { Move } from "@primechess/chess-lib";
 import {
+    drawOfferMoveCount,
     openingMoveCount,
     type ChatMessage,
     type GameEvent,
@@ -46,6 +47,7 @@ export function useOnlineGame(gameId: string) {
     const canAbort = computed<boolean>(
         () => isPlayer.value && core.status.value.state === "ongoing" && !hasPlayed(openingMoveCount),
     );
+    const canOfferDraw = computed<boolean>(() => isPlaying.value && hasPlayed(drawOfferMoveCount));
     const isDrawOffered = computed<boolean>(
         () => session.value !== null && session.value.drawOfferIndex === playerIndex.value,
     );
@@ -242,6 +244,7 @@ export function useOnlineGame(gameId: string) {
         isRematchOffered,
         isRematchReceived,
         canAbort,
+        canOfferDraw,
         isDrawOffered,
         isDrawReceived,
         canMove,

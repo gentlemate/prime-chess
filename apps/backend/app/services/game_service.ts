@@ -8,6 +8,7 @@ import type { Game, Identity, StoredGame } from "../types/game.js";
 import { chess, type Chess, type HistoryEntry } from "@primechess/chess-lib";
 import {
     ChessVariant,
+    drawOfferMoveCount,
     getSpeedCategory,
     openingMoveCount,
     type ChatMessage,
@@ -153,6 +154,10 @@ export class GameService {
         const { game, playerIndex } = await this.findPlayedGame(gameId, identity);
 
         if (game.drawOfferIndex === null) {
+            if (game.moveTimes.length < drawOfferMoveCount) {
+                throw new Exception("Too early to offer a draw", { status: 409 });
+            }
+
             await this.setDrawOffer(game, playerIndex);
         } else if (game.drawOfferIndex !== playerIndex) {
             await this.finish(game, { state: "draw", reason: "agreement" });

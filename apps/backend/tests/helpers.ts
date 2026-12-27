@@ -49,6 +49,11 @@ export const startGame = async (
     return gameId;
 };
 
+export const fiveMoves: string[] = ["a", "b", "c", "d", "e"].flatMap((file) => [
+    `${file}2${file}3`,
+    `${file}7${file}6`,
+]);
+
 export const play = async (client: ApiClient, gameId: string, moves: string[], players: Player[] = [white, black]) => {
     for (const [index, move] of moves.entries()) {
         const response = await post(client, `/games/${gameId}/move`, players[index % 2], {

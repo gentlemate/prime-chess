@@ -1,5 +1,7 @@
 export const openingMoveCount = 2;
 
+export const drawOfferMoveCount = 10;
+
 export type GameOutcome =
     | { state: "aborted" }
     | { state: "resignation"; winner: "w" | "b" }

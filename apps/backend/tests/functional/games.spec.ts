@@ -1,6 +1,6 @@
 import { test } from "@japa/runner";
 import identityConfig from "#config/identity";
-import { black, createGame, play, post, startGame, stranger, white } from "../helpers.js";
+import { black, createGame, play, post, startGame, fiveMoves, stranger, white } from "../helpers.js";
 
 test.group("Games", () => {
     test("give an identity to a new guest", async ({ client, assert }) => {
@@ -155,8 +155,20 @@ test.group("Games", () => {
         assert.isNull(joined.body().session.outcome);
     });
 
+    test("refuse a draw offer before five moves each", async ({ client, assert }) => {
+        const gameId = await startGame(client);
+        await play(client, gameId, fiveMoves.slice(0, -1));
+        const early = await post(client, `/games/${gameId}/draw`, white);
+        await post(client, `/games/${gameId}/move`, black, { from: "e7", to: "e6" });
+        const allowed = await post(client, `/games/${gameId}/draw`, white);
+
+        early.assertStatus(409);
+        assert.equal(allowed.body().drawOfferIndex, 0);
+    });
+
     test("end the game when a draw offer is accepted", async ({ client, assert }) => {
         const gameId = await startGame(client);
+        await play(client, gameId, fiveMoves);
         const offer = await post(client, `/games/${gameId}/draw`, white);
         const repeated = await post(client, `/games/${gameId}/draw`, white);
         const accepted = await post(client, `/games/${gameId}/draw`, black);
@@ -168,10 +180,11 @@ test.group("Games", () => {
 
     test("cancel a draw offer when the opponent declines or plays", async ({ client, assert }) => {
         const gameId = await startGame(client);
+        await play(client, gameId, fiveMoves);
         await post(client, `/games/${gameId}/draw`, black);
         const declined = await post(client, `/games/${gameId}/draw/decline`, white);
         await post(client, `/games/${gameId}/draw`, black);
-        await play(client, gameId, ["e2e4"]);
+        await play(client, gameId, ["c3c4"]);
         const played = await post(client, `/games/${gameId}/join`, white);
 
         assert.isNull(declined.body().drawOfferIndex);
@@ -180,8 +193,9 @@ test.group("Games", () => {
 
     test("keep a draw offer when its author plays", async ({ client, assert }) => {
         const gameId = await startGame(client);
+        await play(client, gameId, fiveMoves);
         await post(client, `/games/${gameId}/draw`, white);
-        await play(client, gameId, ["e2e4"]);
+        await play(client, gameId, ["c3c4"]);
         const response = await post(client, `/games/${gameId}/join`, white);
 
         assert.equal(response.body().session.drawOfferIndex, 0);
