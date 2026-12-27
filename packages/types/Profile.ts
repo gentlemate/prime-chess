@@ -58,6 +58,19 @@ export interface RatingPoint {
     endedAt: string;
 }
 
+export interface RatedGame {
+    playerIndex: number;
+    result: "won" | "drawn" | "lost";
+    rating: number;
+    ratingChange: number;
+    endedAt: string;
+}
+
+export interface PlayerStatistics {
+    games: Record<SpeedCategory, RatedGame[]>;
+    loadedAt: string;
+}
+
 export interface Profile {
     username: string;
     createdAt: string;

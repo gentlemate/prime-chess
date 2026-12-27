@@ -111,6 +111,36 @@ test.group("Players", (group) => {
         (await client.get("/players/alice/games").qs({ sort: "id" })).assertStatus(422);
     });
 
+    test("give the rated games of each speed as statistics", async ({ client, assert }) => {
+        const { user: alice } = await createUser("alice");
+        const { user: bob } = await createUser("bob");
+        const first = await startMatch(alice, bob);
+        await playMoves(first.gameId, first.sides, ["f2f3", "e7e5", "g2g4", "d8h4"]);
+        const second = await startMatch(alice, bob, true, { initial: 60, increment: 0 });
+        await playMoves(second.gameId, second.sides, ["e2e4", "e7e5"]);
+        await games.resign(second.gameId, identify(alice));
+        const casual = await startMatch(alice, bob, false);
+        await playMoves(casual.gameId, casual.sides, ["f2f3", "e7e5", "g2g4", "d8h4"]);
+
+        const response = await client.get("/players/alice/statistics");
+        const profile = await client.get("/players/alice");
+        const unknown = await client.get("/players/nobody/statistics");
+        const { games: rated, loadedAt } = response.body();
+        const isWhite = first.sides[0].userId === alice.id;
+
+        response.assertStatus(200);
+        unknown.assertStatus(404);
+        assert.isNotNull(loadedAt);
+        assert.lengthOf(rated.blitz, 1);
+        assert.lengthOf(rated.bullet, 1);
+        assert.lengthOf(rated.rapid, 0);
+        assert.lengthOf(rated.classical, 0);
+        assert.containsSubset(rated.blitz[0], { playerIndex: isWhite ? 0 : 1, result: isWhite ? "lost" : "won" });
+        assert.equal(rated.bullet[0].result, "lost");
+        assert.equal(rated.blitz[0].rating, profile.body().ratings.blitz.value);
+        assert.equal(rated.blitz[0].rating - rated.blitz[0].ratingChange, 1200);
+    });
+
     test("let anyone review a finished game only", async ({ client, assert }) => {
         const { player } = await createUser("alice");
         const gameId = await startGame(client, blitz, [player, black]);

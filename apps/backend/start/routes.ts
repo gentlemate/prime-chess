@@ -21,6 +21,7 @@ router.get("/auth/me", [AuthController, "me"]);
 
 router.get("/players/:username", [PlayersController, "show"]);
 router.get("/players/:username/games", [PlayersController, "games"]);
+router.get("/players/:username/statistics", [PlayersController, "statistics"]);
 router.get("/rankings/:category", [PlayersController, "ranking"]);
 
 router.post("/games/create", [GamesController, "create"]);

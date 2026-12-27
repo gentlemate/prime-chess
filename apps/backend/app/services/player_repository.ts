@@ -8,7 +8,9 @@ import type {
     PlayedGame,
     PlayedGamePage,
     PlayedGameSort,
+    PlayerStatistics,
     Profile,
+    RatedGame,
     RatingPoint,
     SpeedCategory,
 } from "@primechess/types";
@@ -94,6 +96,26 @@ export class PlayerRepository {
         return { games: games.all().map((game) => this.serialize(game, userId)), total: games.total };
     }
 
+    async getStatistics(userId: number): Promise<PlayerStatistics> {
+        const games = await this.queryGames(userId)
+            .select("endedAt", "whiteUserId", "winner", "ratingCategory", "whiteRating", "blackRating")
+            .select("whiteRatingChange", "blackRatingChange")
+            .whereNotNull("ratingCategory")
+            .whereNotNull("whiteRatingChange")
+            .orderBy("endedAt")
+            .orderBy("id");
+        const statistics: PlayerStatistics = {
+            games: { bullet: [], blitz: [], rapid: [], classical: [] },
+            loadedAt: DateTime.utc().toISO(),
+        };
+
+        for (const game of games) {
+            statistics.games[game.ratingCategory!].push(this.serializeRatedGame(game, userId));
+        }
+
+        return statistics;
+    }
+
     private async getResults(userId: number): Promise<Profile["results"]> {
         const games = await this.queryGames(userId)
             .select("status", "winner", "whiteUserId")
@@ -151,6 +173,19 @@ export class PlayerRepository {
             .where((query) => query.where("whiteUserId", userId).orWhere("blackUserId", userId))
             .whereNotNull("endedAt")
             .whereRaw("jsonb_array_length(moves) >= 2");
+    }
+
+    private serializeRatedGame(game: GameModel, userId: number): RatedGame {
+        const isWhite = game.whiteUserId === userId;
+        const ratingChange = isWhite ? game.whiteRatingChange! : game.blackRatingChange!;
+
+        return {
+            playerIndex: isWhite ? 0 : 1,
+            result: game.winner === null ? "drawn" : game.winner === (isWhite ? "w" : "b") ? "won" : "lost",
+            rating: (isWhite ? game.whiteRating! : game.blackRating!) + ratingChange,
+            ratingChange,
+            endedAt: game.endedAt!.toISO()!,
+        };
     }
 
     private serialize(game: GameModel, userId: number): PlayedGame {

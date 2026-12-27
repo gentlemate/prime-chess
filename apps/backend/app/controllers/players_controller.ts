@@ -16,6 +16,12 @@ export default class PlayersController {
         return players.getGames(user.id, page, perPage, filters);
     }
 
+    async statistics({ params }: HttpContext) {
+        const user = await this.find(params.username);
+
+        return players.getStatistics(user.id);
+    }
+
     async ranking({ request }: HttpContext) {
         const { params } = await request.validateUsing(rankingValidator);
 
