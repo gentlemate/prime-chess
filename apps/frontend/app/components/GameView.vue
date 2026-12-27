@@ -14,6 +14,7 @@ const { clocks, firstMoveTime } = useGameClock(props.game);
 const analysis = reactive(useGameAnalysis(props.game));
 const variation = reactive(useVariation(props.game, analysis));
 useMoveKeys(variation);
+const opening = useOpening(props.game);
 
 const isReadOnly = computed<boolean>(() => props.game.isReview === true || props.game.isSpectating === true);
 const isLastMove = computed<boolean>(() => props.game.activeHalfmoveIndex === props.game.algebraicMoves.length);
@@ -220,6 +221,7 @@ onBeforeUnmount(() => {
                             <TabPanel value="moves" class="flex min-h-0 flex-1 flex-col">
                                 <GameMoves
                                     :game="game"
+                                    :opening="opening"
                                     :grades="analysis.result?.moves"
                                     @go-to-move="variation.goToMove"
                                 />
@@ -235,6 +237,7 @@ onBeforeUnmount(() => {
                             <TabPanel v-if="analysis.canAnalyze" value="analysis" class="flex min-h-0 flex-1 flex-col">
                                 <GameAnalysis
                                     :game="game"
+                                    :opening="opening"
                                     :analysis="analysis"
                                     :player-names="playerNames"
                                     :variation="variation"
@@ -242,7 +245,7 @@ onBeforeUnmount(() => {
                             </TabPanel>
                         </TabPanels>
                     </Tabs>
-                    <GameMoves v-else :game="game" @go-to-move="variation.goToMove" />
+                    <GameMoves v-else :game="game" :opening="opening" @go-to-move="variation.goToMove" />
                 </template>
             </Card>
 

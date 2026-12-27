@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import MicrochipAi from "@primeicons/vue/microchip-ai";
 import type { UnwrapNestedRefs } from "vue";
+import type { Opening } from "@primechess/chess-lib/openings";
 import type { ChessGame } from "~/types/ChessGame";
 import type { MoveQuality } from "~/types/GameAnalysis";
 
@@ -8,6 +9,7 @@ const props = defineProps<{
     game: ChessGame;
     analysis: UnwrapNestedRefs<ReturnType<typeof useGameAnalysis>>;
     playerNames: string[];
+    opening: Opening | null;
     variation: UnwrapNestedRefs<ReturnType<typeof useVariation>>;
 }>();
 
@@ -95,6 +97,7 @@ const activeMove = computed(() => {
             </div>
 
             <section v-else class="grid gap-2" aria-label="Active move">
+                <GameOpening v-if="opening" :opening="opening" />
                 <div class="flex flex-wrap items-center gap-2">
                     <h3 class="text-xl font-bold text-white">{{ activeMove.label }}</h3>
                     <Tag
