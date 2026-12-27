@@ -5,6 +5,7 @@ import {
     type ChatMessage,
     type GameEvent,
     type GameSession,
+    type PlayedMove,
     type PromotionPiece,
 } from "@primechess/types";
 import { ApiError, ApiService } from "~/services/ApiService";
@@ -42,9 +43,8 @@ export function useOnlineGame(gameId: string) {
     const isPlaying = computed<boolean>(
         () => isPlayer.value && session.value?.hasStarted === true && core.status.value.state === "ongoing",
     );
-    const canMove = computed<boolean>(
-        () => core.canMove.value && isPlaying.value && playerIndex.value === core.activePlayerIndex.value,
-    );
+    const isYourTurn = computed<boolean>(() => isPlaying.value && playerIndex.value === core.activePlayerIndex.value);
+    const canMove = computed<boolean>(() => core.canMove.value && isYourTurn.value);
     const canAbort = computed<boolean>(
         () => isPlayer.value && core.status.value.state === "ongoing" && !hasPlayed(openingMoveCount),
     );
@@ -73,6 +73,7 @@ export function useOnlineGame(gameId: string) {
     let isLoaded = false;
     let isUnmounted = false;
     let pendingEvents: GameEvent[] = [];
+    let unconfirmedMove: PlayedMove["move"] | null = null;
 
     onMounted(async () => {
         try {
@@ -129,9 +130,11 @@ export function useOnlineGame(gameId: string) {
 
         try {
             const data = await ApiService.joinGame(gameId);
-            const isUpToDate: boolean = hasLoaded && data.state.moves.length === core.algebraicMoves.value.length;
+            const isUpToDate: boolean =
+                hasLoaded && !unconfirmedMove && data.state.moves.length === core.algebraicMoves.value.length;
 
             hasLoaded = true;
+            unconfirmedMove = null;
             playerIndex.value = data.playerIndex ?? undefined;
             if (!isUpToDate) core.loadState(data.state);
             applySession(data.session);
@@ -193,6 +196,11 @@ export function useOnlineGame(gameId: string) {
 
         const playedHalfmoves: number = core.algebraicMoves.value.length;
 
+        if (unconfirmedMove && data.ply === playedHalfmoves) {
+            confirmMove(data);
+            return;
+        }
+
         if (data.ply <= playedHalfmoves) return;
 
         if (data.ply > playedHalfmoves + 1) {
@@ -203,6 +211,46 @@ export function useOnlineGame(gameId: string) {
         const move: Move | null = core.tryMove(data.move.from, data.move.to, data.move.promotion);
         if (move && isPlayer.value) store.storeMove(move);
         applySession(data.session);
+    }
+
+    function confirmMove({ move, session }: PlayedMove & { session: GameSession }): void {
+        const isSameMove: boolean =
+            move.from === unconfirmedMove?.from &&
+            move.to === unconfirmedMove.to &&
+            move.promotion === unconfirmedMove.promotion;
+
+        if (!isSameMove) {
+            sync().catch(handleSyncError);
+            return;
+        }
+
+        unconfirmedMove = null;
+        applySession(session);
+    }
+
+    async function playMove(from: string, to: string, promotion?: PromotionPiece): Promise<void> {
+        if (!isYourTurn.value) return;
+
+        const playedMove: Move | null = core.tryMove(from, to, promotion);
+        if (!playedMove) return;
+
+        const move: PlayedMove["move"] = { from, to, promotion: playedMove.promotion };
+        unconfirmedMove = move;
+        store.storeMove(playedMove);
+
+        try {
+            await ApiService.move(gameId, move);
+        } catch (error) {
+            console.error("The server refused the move.", error);
+            if (isUnmounted) return;
+            if (unconfirmedMove === move) undoUnconfirmedMove();
+            sync().catch(handleSyncError);
+        }
+    }
+
+    function undoUnconfirmedMove(): void {
+        unconfirmedMove = null;
+        if (core.cancelLastMove()) store.game?.state.moves.pop();
     }
 
     async function sendMessage(text: string): Promise<boolean> {
@@ -250,8 +298,7 @@ export function useOnlineGame(gameId: string) {
         isDrawOffered,
         isDrawReceived,
         canMove,
-        tryMove: (from: string, to: string, promotion?: PromotionPiece) =>
-            act(ApiService.move(gameId, { from, to, promotion })),
+        tryMove: playMove,
         abort: () => act(ApiService.abort(gameId)),
         resign: () => act(ApiService.resign(gameId)),
         offerDraw: () => act(ApiService.offerDraw(gameId)),
