@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Direction, LegalMoves, Move, Piece, Squares } from "@primechess/chess-lib";
 import type { PromotionPiece } from "@primechess/types";
+import type { Premove } from "~/types/ChessGame";
 
 const props = withDefaults(
     defineProps<{
@@ -10,6 +11,8 @@ const props = withDefaults(
         playerInFrontDirection: Direction;
         legalMoves?: LegalMoves;
         canMove?: boolean;
+        premoves?: LegalMoves;
+        premove?: Premove | null;
         activeMove?: Move | null;
         checkedSquare?: string | null;
         isInteractive?: boolean;
@@ -17,6 +20,8 @@ const props = withDefaults(
     {
         legalMoves: () => ({}),
         canMove: false,
+        premoves: () => ({}),
+        premove: null,
         activeMove: null,
         checkedSquare: null,
         isInteractive: true,
@@ -25,6 +30,8 @@ const props = withDefaults(
 
 const emit = defineEmits<{
     (e: "tryMove", from: string, to: string, promotion?: PromotionPiece): void;
+    (e: "premove", from: string, to: string): void;
+    (e: "cancelPremove"): void;
 }>();
 
 const boardEl = ref<HTMLElement | null>(null);
@@ -49,10 +56,15 @@ const getSquareName = (column: string, row: string): string =>
 const isDarkSquare = (x: number, y: number): boolean =>
     props.playerInFrontDirection.dy === 0 ? (x + y) % 2 === 0 : (x + y) % 2 !== 0;
 
+const availableMoves = computed<LegalMoves>(() => (props.canMove ? props.legalMoves : props.premoves));
+
 const isLegalSquare = (square: string): boolean => {
-    if (!props.canMove) return false;
     if (!fromSquare.value) return false;
-    return !!props.legalMoves[fromSquare.value]?.[square];
+    return !!availableMoves.value[fromSquare.value]?.[square];
+};
+
+const isPremoveSquare = (square: string): boolean => {
+    return square === props.premove?.from || square === props.premove?.to;
 };
 
 const isActiveSquare = (square: string): boolean => {
@@ -65,6 +77,11 @@ const isCheckedSquare = (square: string): boolean => {
 };
 
 const requestMove = (from: string, to: string): boolean => {
+    if (!props.canMove) {
+        emit("premove", from, to);
+        return false;
+    }
+
     const piece: Piece | null = props.squares[from] ?? null;
     const rowIndex: number = props.rows.findIndex((row) =>
         props.columns.some((column) => getSquareName(column, row) === to),
@@ -103,7 +120,10 @@ watch(
 );
 
 const onSquareClick = (square: string): void => {
-    if (!props.canMove) {
+    if (props.premove) emit("cancelPremove");
+
+    if (!props.canMove && Object.keys(props.premoves).length === 0) {
+        fromSquare.value = null;
         return;
     }
 
@@ -156,8 +176,9 @@ const onDragEnd = (from: string, to: string | null): void => {
                     :isDark="isDarkSquare(x, y)"
                     :isLegal="isLegalSquare(getSquareName(column, row))"
                     :isActive="isActiveSquare(getSquareName(column, row))"
+                    :isPremove="isPremoveSquare(getSquareName(column, row))"
                     :isChecked="isCheckedSquare(getSquareName(column, row))"
-                    :isDraggable="isInteractive && canMove && !!legalMoves[getSquareName(column, row)]"
+                    :isDraggable="isInteractive && !!availableMoves[getSquareName(column, row)]"
                     @click="onSquareClick(getSquareName(column, row))"
                     @drag-start="onDragStart"
                     @drag-end="onDragEnd"

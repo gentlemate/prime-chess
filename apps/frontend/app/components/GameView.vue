@@ -101,9 +101,13 @@ onBeforeUnmount(() => {
                     :player-in-front-direction="game.playerInFrontDirection"
                     :legal-moves="game.legalMoves"
                     :can-move="game.canMove"
+                    :premoves="game.canPremove ? game.premoves : undefined"
+                    :premove="game.premove"
                     :active-move="game.activeMove"
                     :checked-square="game.checkedSquare"
                     @try-move="game.tryMove"
+                    @premove="(from, to) => game.setPremove?.(from, to)"
+                    @cancel-premove="game.cancelPremove?.()"
                 />
             </div>
             <PlayerBar v-bind="sides[1]!" />

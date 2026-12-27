@@ -13,12 +13,14 @@ const props = withDefaults(
         isDark: boolean;
         isLegal?: boolean;
         isActive?: boolean;
+        isPremove?: boolean;
         isChecked?: boolean;
         isDraggable?: boolean;
     }>(),
     {
         isLegal: false,
         isActive: false,
+        isPremove: false,
         isChecked: false,
         isDraggable: true,
     },
@@ -37,20 +39,30 @@ const colorClass = computed(() => {
 
     if (props.isDark) {
         if (props.isLegal) return colors.darkLegal;
+        if (props.isPremove) return colors.darkPremove;
         if (props.isActive) return colors.darkActive;
         if (props.isChecked) return colors.darkChecked;
         return colors.dark;
     } else {
         if (props.isLegal) return colors.lightLegal;
+        if (props.isPremove) return colors.lightPremove;
         if (props.isActive) return colors.lightActive;
         if (props.isChecked) return colors.lightChecked;
         return colors.light;
     }
 });
 
+const stopDragging = (): void => {
+    if (!draggable?.isDragging) return;
+
+    gsap.to(draggable.target, { x: 0, y: 0, duration: 0.2 });
+    emit("dragEnd", props.name, null);
+};
+
 watch(
     [pieceEl, () => props.isDraggable],
     ([element, isDraggable]) => {
+        stopDragging();
         draggable?.kill();
         draggable = undefined;
 

@@ -29,6 +29,7 @@ export function useGameCore(state: GameState | null = null) {
     let players: Player[] = game.value.players;
     const activePlayerIndex = ref<number>(game.value.getActivePlayerIndex());
     const legalMoves = ref<LegalMoves>(game.value.getLegalMoves());
+    const premoves = ref<LegalMoves>(game.value.getPremoves());
     const boardStatus = ref<GameStatus>(game.value.getStatus());
     const outcome = ref<GameOutcome | null>(state?.outcome ?? null);
     const status = computed<GameStatus | GameOutcome>(() => outcome.value ?? boardStatus.value);
@@ -102,6 +103,7 @@ export function useGameCore(state: GameState | null = null) {
     function updateInternalState(): void {
         history.value = game.value.getHistory();
         legalMoves.value = game.value.getLegalMoves();
+        premoves.value = game.value.getPremoves();
         boardStatus.value = game.value.getStatus();
         activePlayerIndex.value = game.value.getActivePlayerIndex();
         algebraicMoves.value = history.value.slice(1).map((entry) => entry.move?.algebraic ?? "");
@@ -192,6 +194,7 @@ export function useGameCore(state: GameState | null = null) {
         players,
         activePlayerIndex,
         legalMoves,
+        premoves,
         status,
         outcome,
         variant,

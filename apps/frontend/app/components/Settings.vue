@@ -5,6 +5,8 @@ const {
     getColors,
     getChessboardColor,
     setChessboardColor,
+    arePremovesEnabled,
+    togglePremoves,
     isPieceAnimationEnabled,
     togglePieceAnimation,
     isAutoQueenEnabled,
@@ -14,6 +16,7 @@ const {
 } = useSettings();
 
 const toggles = computed(() => [
+    { label: "Premoves", isEnabled: arePremovesEnabled(), toggle: togglePremoves },
     { label: "Animate pieces", isEnabled: isPieceAnimationEnabled(), toggle: togglePieceAnimation },
     { label: "Always promote to queen", isEnabled: isAutoQueenEnabled(), toggle: toggleAutoQueen },
     { label: "Flip board after each move", isEnabled: isChessboardSpinAutomatic(), toggle: toggleChessboardSpin },

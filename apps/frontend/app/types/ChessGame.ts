@@ -7,8 +7,14 @@ export type ReceivedClock = ClockState & { receivedAt: number };
 
 export type ReceivedCountdown = { time: number; receivedAt: number };
 
+export type Premove = { from: string; to: string };
+
 export type ChessGame = Omit<ChessCore, "tryMove" | "cancelLastMove"> & {
     tryMove: (from: string, to: string, promotion?: PromotionPiece) => unknown;
+    canPremove?: boolean;
+    premove?: Premove | null;
+    setPremove?: (from: string, to: string) => void;
+    cancelPremove?: () => void;
     loseOnTime?: (playerIndex: number) => void;
     clock?: ReceivedClock | null;
     firstMoveCountdown?: ReceivedCountdown | null;
