@@ -1,18 +1,26 @@
 <script setup lang="ts">
 import type { ChessGame } from "~/types/ChessGame";
+import type { GradedMove } from "~/types/GameAnalysis";
 
 defineProps<{
     game: ChessGame;
+    grades?: GradedMove[];
+}>();
+
+const emit = defineEmits<{
+    (e: "goToMove", index: number): void;
 }>();
 </script>
 
 <template>
-    <MoveHistory
-        v-if="game.algebraicMoves.length > 0"
-        class="min-h-0 flex-1 max-lg:max-h-60"
-        :algebraic-moves="game.algebraicMoves"
-        :active-halfmove-index="game.activeHalfmoveIndex"
-        @go-to-move="game.goToMove"
-    />
+    <template v-if="game.algebraicMoves.length > 0">
+        <MoveHistory
+            class="min-h-0 flex-1 max-lg:max-h-60"
+            :algebraic-moves="game.algebraicMoves"
+            :grades="grades"
+            :active-halfmove-index="game.activeHalfmoveIndex"
+            @go-to-move="emit('goToMove', $event)"
+        />
+    </template>
     <p v-else class="text-surface-400 text-sm">No moves yet. White starts.</p>
 </template>

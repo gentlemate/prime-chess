@@ -10,7 +10,9 @@ const props = defineProps<{
 
 const store = useChessStore();
 const { clocks, firstMoveTime } = useGameClock(props.game);
-useMoveKeys(props.game);
+const analysis = reactive(useGameAnalysis(props.game));
+const linePreview = reactive(useLinePreview(props.game, analysis));
+useMoveKeys(linePreview);
 
 const isReadOnly = computed<boolean>(() => props.game.isReview === true || props.game.isSpectating === true);
 const isFirstMove = computed<boolean>(() => props.game.activeHalfmoveIndex === 0);
@@ -27,6 +29,7 @@ let resultTimeout: ReturnType<typeof setTimeout> | undefined;
 const sides = computed(() => {
     const colors: string[] = ["w", "b"];
     const front: number = props.game.playerInFrontIndex;
+    const material = linePreview.preview?.material ?? props.game.material;
 
     return [1 - front, front].map((index) => ({
         color: colors[index]!,
@@ -36,12 +39,14 @@ const sides = computed(() => {
         severity: clocks.value[index]?.severity ?? "success",
         isActive: !result.value && index === props.game.activePlayerIndex,
         isYou: index === props.playerIndex,
-        capturedPieces: props.game.material[colors[index]!]?.capturedPieces ?? [],
-        advantage: props.game.material[colors[index]!]?.advantage ?? 0,
+        capturedPieces: material[colors[index]!]?.capturedPieces ?? [],
+        advantage: material[colors[index]!]?.advantage ?? 0,
     }));
 });
 
 const pastMoveLabel = computed<string | null>(() => {
+    if (linePreview.preview) return linePreview.preview.label;
+
     const halfmoveIndex: number = props.game.activeHalfmoveIndex;
     const algebraic: string | undefined = props.game.algebraicMoves[halfmoveIndex - 1];
 
@@ -49,6 +54,30 @@ const pastMoveLabel = computed<string | null>(() => {
 });
 
 const activeTab = ref<string>("moves");
+const hasTabs = computed<boolean>(() => props.game.canChat === true || analysis.canAnalyze);
+const playerNames = computed<string[]>(() =>
+    ["White", "Black"].map((color, index) =>
+        props.game.playerNames ? (props.game.playerNames[index] ?? "Guest") : color,
+    ),
+);
+const suggestedMove = computed<{ from: string; to: string } | null>(() => {
+    const move: string | null | undefined = linePreview.preview
+        ? linePreview.preview.nextMove
+        : analysis.activePosition?.lines[0]?.moves[0];
+
+    return move ? { from: move.slice(0, 2), to: move.slice(2, 4) } : null;
+});
+const asideEl = ref<HTMLElement | null>(null);
+
+async function openAnalysis(): Promise<void> {
+    isResultVisible.value = false;
+    activeTab.value = "analysis";
+    analysis.analyze();
+
+    await nextTick();
+    asideEl.value?.scrollIntoView();
+}
+
 const isChatMuted = ref<boolean>(false);
 const seenMessageCount = ref<number>(0);
 const receivedMessageCount = computed<number>(
@@ -56,6 +85,13 @@ const receivedMessageCount = computed<number>(
 );
 const unreadCount = computed<number>(() =>
     isChatMuted.value ? 0 : receivedMessageCount.value - seenMessageCount.value,
+);
+
+watch(
+    () => analysis.canAnalyze,
+    (canAnalyze) => {
+        if (!canAnalyze && activeTab.value === "analysis") activeTab.value = "moves";
+    },
 );
 
 watch([receivedMessageCount, activeTab], ([count, tab]) => {
@@ -93,27 +129,38 @@ onBeforeUnmount(() => {
     <div class="flex w-full justify-center gap-5 p-4 max-lg:flex-col lg:h-full lg:p-5">
         <div class="flex min-w-0 flex-col justify-center gap-3 lg:w-[calc(100dvh-13.75rem)]">
             <PlayerBar v-bind="sides[0]!" />
-            <div class="aspect-square w-full overflow-hidden rounded-xl">
-                <Chessboard
-                    :rows="game.rows"
-                    :columns="game.columns"
-                    :squares="game.squares"
-                    :player-in-front-direction="game.playerInFrontDirection"
-                    :legal-moves="game.legalMoves"
-                    :can-move="game.canMove"
-                    :premoves="game.canPremove ? game.premoves : undefined"
-                    :premove="game.premove"
-                    :active-move="game.activeMove"
-                    :checked-square="game.checkedSquare"
-                    @try-move="game.tryMove"
-                    @premove="(from, to) => game.setPremove?.(from, to)"
-                    @cancel-premove="game.cancelPremove?.()"
+            <div class="flex w-full gap-2">
+                <EvaluationBar
+                    v-if="analysis.activePosition"
+                    :evaluation="linePreview.preview?.evaluation ?? analysis.activePosition"
+                    :is-white-in-front="game.playerInFrontIndex === 0"
                 />
+                <div class="aspect-square min-w-0 flex-1 overflow-hidden rounded-xl">
+                    <Chessboard
+                        :rows="game.rows"
+                        :columns="game.columns"
+                        :squares="linePreview.preview?.squares ?? game.squares"
+                        :player-in-front-direction="game.playerInFrontDirection"
+                        :legal-moves="game.legalMoves"
+                        :can-move="game.canMove"
+                        :premoves="game.canPremove ? game.premoves : undefined"
+                        :premove="game.premove"
+                        :active-move="linePreview.preview ? linePreview.preview.activeMove : game.activeMove"
+                        :checked-square="linePreview.preview ? linePreview.preview.checkedSquare : game.checkedSquare"
+                        :arrow="suggestedMove"
+                        @try-move="game.tryMove"
+                        @premove="(from, to) => game.setPremove?.(from, to)"
+                        @cancel-premove="game.cancelPremove?.()"
+                    />
+                </div>
             </div>
             <PlayerBar v-bind="sides[1]!" />
         </div>
 
-        <aside class="flex w-full min-w-0 flex-col gap-3 lg:h-full lg:max-w-110 lg:min-w-80 lg:flex-1">
+        <aside
+            ref="asideEl"
+            class="flex w-full min-w-0 scroll-mt-20 flex-col gap-3 lg:h-full lg:max-w-110 lg:min-w-80 lg:flex-1"
+        >
             <Card class="border-surface-800 border" :pt="{ content: { class: 'flex flex-wrap items-center gap-2' } }">
                 <template #content>
                     <Tag v-if="result" :severity="result.severity">{{ isAborted ? "Aborted" : result.title }}</Tag>
@@ -149,27 +196,26 @@ onBeforeUnmount(() => {
                 class="border-surface-800 min-h-40 border lg:min-h-0 lg:flex-1"
                 :pt="{ body: { class: 'min-h-0 flex-1' }, content: { class: 'flex min-h-0 flex-1 flex-col' } }"
             >
-                <template v-if="!game.canChat" #title><h2>Moves</h2></template>
+                <template v-if="!hasTabs" #title><h2>Moves</h2></template>
                 <template #content>
-                    <Tabs
-                        v-if="game.canChat"
-                        v-model:value="activeTab"
-                        lazy
-                        :show-navigators="false"
-                        class="min-h-0 flex-1"
-                    >
+                    <Tabs v-if="hasTabs" v-model:value="activeTab" lazy :show-navigators="false" class="min-h-0 flex-1">
                         <TabList class="mb-3 shrink-0">
                             <Tab value="moves">Moves</Tab>
-                            <Tab value="chat" class="flex items-center gap-2">
+                            <Tab v-if="game.canChat" value="chat" class="flex items-center gap-2">
                                 Chat
                                 <Badge v-if="unreadCount > 0" :value="unreadCount" size="small" />
                             </Tab>
+                            <Tab v-if="analysis.canAnalyze" value="analysis">Analysis</Tab>
                         </TabList>
                         <TabPanels class="flex min-h-0 flex-1 flex-col p-0!">
                             <TabPanel value="moves" class="flex min-h-0 flex-1 flex-col">
-                                <GameMoves :game="game" />
+                                <GameMoves
+                                    :game="game"
+                                    :grades="analysis.result?.moves"
+                                    @go-to-move="linePreview.goToMove"
+                                />
                             </TabPanel>
-                            <TabPanel value="chat" class="flex min-h-0 flex-1 flex-col">
+                            <TabPanel v-if="game.canChat" value="chat" class="flex min-h-0 flex-1 flex-col">
                                 <GameChat
                                     v-model:is-muted="isChatMuted"
                                     :messages="game.messages ?? []"
@@ -177,23 +223,34 @@ onBeforeUnmount(() => {
                                     :send="game.sendMessage!"
                                 />
                             </TabPanel>
+                            <TabPanel v-if="analysis.canAnalyze" value="analysis" class="flex min-h-0 flex-1 flex-col">
+                                <GameAnalysis
+                                    :game="game"
+                                    :analysis="analysis"
+                                    :player-names="playerNames"
+                                    :previewed-move="linePreview.activeMove"
+                                    @go-to-move="linePreview.goToMove"
+                                    @show-line-move="linePreview.showMove"
+                                    @close-line="linePreview.close"
+                                />
+                            </TabPanel>
                         </TabPanels>
                     </Tabs>
-                    <GameMoves v-else :game="game" />
+                    <GameMoves v-else :game="game" @go-to-move="linePreview.goToMove" />
                 </template>
             </Card>
 
             <Controls
-                :is-first-move="isFirstMove"
-                :is-last-move="isLastMove"
+                :is-first-move="isFirstMove && !linePreview.preview"
+                :is-last-move="linePreview.preview ? !linePreview.preview.nextMove : isLastMove"
                 @spin-chessboard="game.spinChessboard"
-                @go-to-first-move="game.goToFirstMove"
-                @go-to-previous-move="game.goToPreviousMove"
-                @go-to-next-move="game.goToNextMove"
-                @go-to-last-move="game.goToLastMove"
+                @go-to-first-move="linePreview.goToFirstMove"
+                @go-to-previous-move="linePreview.goToPreviousMove"
+                @go-to-next-move="linePreview.goToNextMove"
+                @go-to-last-move="linePreview.goToLastMove"
             />
 
-            <slot name="actions" :is-last-move="isLastMove" />
+            <slot name="actions" :is-last-move="isLastMove && !linePreview.preview" />
         </aside>
 
         <GameResultDialog
@@ -202,6 +259,8 @@ onBeforeUnmount(() => {
             v-bind="result"
             :move-count="moveCount"
             :rating-change="ratingChange"
+            :can-analyze="analysis.canAnalyze"
+            @analyze="openAnalysis"
         >
             <template v-if="$slots.rematch" #actions><slot name="rematch" /></template>
             <template v-if="$slots.newGame" #newGame><slot name="newGame" /></template>

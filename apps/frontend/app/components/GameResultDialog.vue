@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import Bolt from "@primeicons/vue/bolt";
+import MicrochipAi from "@primeicons/vue/microchip-ai";
+import Times from "@primeicons/vue/times";
 
 defineProps<{
     title: string;
@@ -7,6 +9,11 @@ defineProps<{
     severity: "success" | "danger" | "info";
     moveCount: number | null;
     ratingChange: number | null;
+    canAnalyze: boolean;
+}>();
+
+const emit = defineEmits<{
+    (e: "analyze"): void;
 }>();
 
 const gradients = {
@@ -53,10 +60,37 @@ const visible = defineModel<boolean>("visible", { required: true });
                         New game
                     </Button>
                 </slot>
-                <Button severity="secondary" variant="outlined" class="flex-1 basis-2/5" @click="visible = false">
+                <Button
+                    v-if="canAnalyze"
+                    severity="secondary"
+                    variant="outlined"
+                    class="flex-1 basis-2/5"
+                    @click="emit('analyze')"
+                >
+                    <MicrochipAi />
+                    Analyze
+                </Button>
+                <Button
+                    v-else
+                    severity="secondary"
+                    variant="outlined"
+                    class="flex-1 basis-2/5"
+                    @click="visible = false"
+                >
                     View board
                 </Button>
             </div>
+            <Button
+                size="small"
+                severity="secondary"
+                variant="text"
+                iconOnly
+                class="absolute! top-3 right-3"
+                aria-label="Close"
+                @click="visible = false"
+            >
+                <Times />
+            </Button>
         </div>
     </Dialog>
 </template>

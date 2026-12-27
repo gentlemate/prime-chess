@@ -13,6 +13,7 @@ const props = withDefaults(
         canMove?: boolean;
         premoves?: LegalMoves;
         premove?: Premove | null;
+        arrow?: { from: string; to: string } | null;
         activeMove?: Move | null;
         checkedSquare?: string | null;
         isInteractive?: boolean;
@@ -22,6 +23,7 @@ const props = withDefaults(
         canMove: false,
         premoves: () => ({}),
         premove: null,
+        arrow: null,
         activeMove: null,
         checkedSquare: null,
         isInteractive: true,
@@ -185,6 +187,7 @@ const onDragEnd = (from: string, to: string | null): void => {
                 />
             </template>
         </template>
+        <BoardArrow v-if="arrow" v-bind="arrow" :rows="rows" :columns="columns" />
         <PromotionPicker
             v-if="promotion"
             :color="promotion.color"

@@ -1,12 +1,16 @@
 <script setup lang="ts">
+import type { GradedMove, MoveQuality } from "~/types/GameAnalysis";
+
 const props = withDefaults(
     defineProps<{
         algebraicMoves: string[];
         activeHalfmoveIndex: number;
         playerCount?: number;
+        grades?: GradedMove[];
     }>(),
     {
         playerCount: 2,
+        grades: () => [],
     },
 );
 
@@ -16,14 +20,18 @@ const emit = defineEmits<{
 
 const listEl = ref<HTMLElement | null>(null);
 
+const getMark = (quality?: MoveQuality) => (quality && moveQualities[quality].symbol ? moveQualities[quality] : null);
+
 const fullmoves = computed(() => {
-    const moves: { index: number; algebraic: string }[][] = [];
+    const moves: { index: number; algebraic: string; mark: (typeof moveQualities)[MoveQuality] | null }[][] = [];
 
     for (let i = 0; i < props.algebraicMoves.length; i += props.playerCount) {
         moves.push(
-            props.algebraicMoves
-                .slice(i, i + props.playerCount)
-                .map((algebraic, offset) => ({ index: i + offset + 1, algebraic })),
+            props.algebraicMoves.slice(i, i + props.playerCount).map((algebraic, offset) => ({
+                index: i + offset + 1,
+                algebraic,
+                mark: getMark(props.grades[i + offset]?.quality),
+            })),
         );
     }
 
@@ -68,11 +76,20 @@ onMounted(showActiveMove);
                 v-for="halfmove in fullmove"
                 :key="halfmove.index"
                 type="button"
-                class="text-surface-200 hover:bg-surface-800 focus-visible:outline-primary-400 aria-[current=step]:bg-primary-500/15 aria-[current=step]:text-primary-300 cursor-pointer rounded-md px-2.5 py-1 text-left focus-visible:outline-2 aria-[current=step]:font-bold"
+                class="text-surface-200 hover:bg-surface-800 focus-visible:outline-primary-400 aria-[current=step]:bg-primary-500/15 aria-[current=step]:text-primary-300 flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1 text-left focus-visible:outline-2 aria-[current=step]:font-bold"
                 :aria-current="halfmove.index === activeHalfmoveIndex ? 'step' : undefined"
                 @click="emit('goToMove', halfmove.index)"
             >
                 {{ halfmove.algebraic }}
+                <Tag
+                    v-if="halfmove.mark"
+                    :severity="halfmove.mark.severity"
+                    :aria-label="halfmove.mark.label"
+                    class="py-0!"
+                    :class="halfmove.mark.badge"
+                >
+                    {{ halfmove.mark.symbol }}
+                </Tag>
             </button>
         </li>
     </ol>
