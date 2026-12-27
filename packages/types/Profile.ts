@@ -28,6 +28,10 @@ export interface PlayedGame {
     endedAt: string;
 }
 
+export const playedGameSorts = ["opponent", "result", "color", "speed", "moves", "rating", "date"] as const;
+
+export type PlayedGameSort = (typeof playedGameSorts)[number];
+
 export interface PlayedGamePage {
     games: PlayedGame[];
     total: number;

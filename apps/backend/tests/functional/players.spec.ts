@@ -1,5 +1,6 @@
 import Game from "#models/game";
 import games from "#services/games";
+import { DateTime } from "luxon";
 import { test } from "@japa/runner";
 import Rating from "#models/rating";
 import { setTimeout } from "node:timers/promises";
@@ -71,6 +72,43 @@ test.group("Players", (group) => {
         assert.deepEqual(profile.body().results, { won: 1, drawn: 0, lost: 1 });
         assert.deepEqual(profile.body().activity, [{ date: new Date().toISOString().slice(0, 10), count: 2 }]);
         invalid.assertStatus(422);
+    });
+
+    test("filter and sort the finished games", async ({ client, assert }) => {
+        const { user: alice, player } = await createUser("alice");
+        const { user: bob } = await createUser("bob_b");
+        const { user: carol } = await createUser("carol");
+        const mate = ["f2f3", "e7e5", "g2g4", "d8h4"];
+        const rated = await startMatch(alice, bob);
+        await playMoves(rated.gameId, rated.sides, mate);
+        const slow = await startMatch(alice, carol, false, { initial: 600, increment: 0 });
+        await playMoves(slow.gameId, slow.sides, ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4"]);
+        await games.resign(slow.gameId, identify(carol));
+        const unlimited = await startGame(client, null, [player, black]);
+        await play(client, unlimited, mate, [player, black]);
+        await Game.query()
+            .where("id", rated.gameId)
+            .update({ endedAt: DateTime.utc().minus({ days: 10 }).toSQL() });
+
+        const list = async (filters: object) => {
+            const response = await client.get("/players/alice/games").qs(filters);
+            response.assertStatus(200);
+            const { games: found, total } = response.body();
+            assert.equal(total, found.length);
+            return found.map(({ id }: { id: string }) => id);
+        };
+
+        assert.deepEqual(await list({}), [unlimited, slow.gameId, rated.gameId]);
+        assert.deepEqual(await list({ opponent: "B_" }), [rated.gameId]);
+        assert.deepEqual(await list({ opponent: "alice" }), []);
+        assert.deepEqual(await list({ sort: "date", direction: "asc" }), [rated.gameId, slow.gameId, unlimited]);
+        assert.deepEqual(await list({ sort: "opponent", direction: "asc" }), [rated.gameId, slow.gameId, unlimited]);
+        assert.deepEqual(await list({ sort: "speed", direction: "desc" }), [slow.gameId, rated.gameId, unlimited]);
+        assert.equal((await list({ sort: "moves", direction: "desc" }))[0], slow.gameId);
+        assert.equal((await list({ sort: "result", direction: "desc" }))[0], slow.gameId);
+        assert.equal((await list({ sort: "rating", direction: "asc" }))[0], rated.gameId);
+        assert.lengthOf(await list({ sort: "color", direction: "asc" }), 3);
+        (await client.get("/players/alice/games").qs({ sort: "id" })).assertStatus(422);
     });
 
     test("let anyone review a finished game only", async ({ client, assert }) => {

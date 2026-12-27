@@ -3,11 +3,39 @@ import GameModel from "#models/game";
 import { DateTime } from "luxon";
 import db from "@adonisjs/lucid/services/db";
 import type { RatingRepository } from "#services/rating_repository";
-import type { GameEnd, PlayedGame, PlayedGamePage, Profile, RatingPoint, SpeedCategory } from "@primechess/types";
+import type {
+    GameEnd,
+    PlayedGame,
+    PlayedGamePage,
+    PlayedGameSort,
+    Profile,
+    RatingPoint,
+    SpeedCategory,
+} from "@primechess/types";
 
 const resultCount = 100;
 const historySize = 31;
 const activityWeeks = 53;
+
+const opponentName =
+    "(select lower(username) from users where id = case when white_user_id = :userId then black_user_id else white_user_id end)";
+const expectedDuration = "(initial_time + 40 * coalesce(increment, 0))";
+
+const sortExpressions: Record<PlayedGameSort, string> = {
+    opponent: opponentName,
+    result: "case when winner is null then 1 when (winner = 'w') = (white_user_id is not distinct from :userId) then 2 else 0 end",
+    color: "case when white_user_id = :userId then 0 else 1 end",
+    speed: expectedDuration,
+    moves: "jsonb_array_length(moves)",
+    rating: "case when white_user_id = :userId then white_rating_change else black_rating_change end",
+    date: "ended_at",
+};
+
+export interface PlayedGameFilters {
+    opponent?: string;
+    sort?: PlayedGameSort;
+    direction?: "asc" | "desc";
+}
 
 export class PlayerRepository {
     private ratings: RatingRepository;
@@ -41,12 +69,24 @@ export class PlayerRepository {
         };
     }
 
-    async getGames(userId: number, page: number, perPage: number): Promise<PlayedGamePage> {
+    async getGames(
+        userId: number,
+        page: number,
+        perPage: number,
+        { opponent, sort = "date", direction = "desc" }: PlayedGameFilters = {},
+    ): Promise<PlayedGamePage> {
         const games = await this.queryGames(userId)
+            .if(opponent, (query) =>
+                query.whereRaw(`strpos(${opponentName}, :opponent) > 0`, {
+                    userId,
+                    opponent: opponent!.toLowerCase(),
+                }),
+            )
             .select("*")
             .select(db.raw("jsonb_array_length(moves) as move_count"))
             .preload("whiteUser")
             .preload("blackUser")
+            .orderByRaw(`${sortExpressions[sort]} ${direction} nulls last`, { userId })
             .orderBy("endedAt", "desc")
             .orderBy("id")
             .paginate(page, perPage);

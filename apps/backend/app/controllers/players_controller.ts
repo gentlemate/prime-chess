@@ -10,10 +10,10 @@ export default class PlayersController {
     }
 
     async games({ params, request }: HttpContext) {
-        const { page = 1, perPage = 10 } = await request.validateUsing(playedGamesValidator);
+        const { page = 1, perPage = 10, ...filters } = await request.validateUsing(playedGamesValidator);
         const user = await this.find(params.username);
 
-        return players.getGames(user.id, page, perPage);
+        return players.getGames(user.id, page, perPage, filters);
     }
 
     async ranking({ request }: HttpContext) {
