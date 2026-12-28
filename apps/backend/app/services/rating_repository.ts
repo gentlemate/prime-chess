@@ -5,7 +5,7 @@ import type { TransactionClientContract } from "@adonisjs/lucid/types/database";
 import type { PlayerRating, RankedPlayer, SpeedCategory } from "@primechess/types";
 import { defaultVolatility, inflateDeviation, maxDeviation, updateRating } from "#services/glicko";
 
-const ratingPeriod = 5;
+export const ratingPeriod = 5;
 const provisionalDeviation = 110;
 const rankingSize = 100;
 
