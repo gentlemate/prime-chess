@@ -10,7 +10,7 @@ services:
           pnpm --filter @primechess/backend build
       startCommand: >-
           node apps/backend/build/ace.js migration:run --force &&
-          exec node apps/backend/build/bin/server.js
+          { node apps/backend/build/ace.js db:seed; exec node apps/backend/build/bin/server.js; }
       healthCheckPath: /api/health
       envVars:
           - key: NODE_VERSION
