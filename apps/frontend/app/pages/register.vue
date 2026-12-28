@@ -15,6 +15,7 @@ const username = ref<string>("");
 const email = ref<string>("");
 const password = ref<string>("");
 const startingRating = ref<StartingRating>(1200);
+const hasDemoGames = ref<boolean>(true);
 
 const submit = (): Promise<void> =>
     register({
@@ -22,6 +23,7 @@ const submit = (): Promise<void> =>
         email: email.value,
         password: password.value ?? "",
         startingRating: startingRating.value,
+        hasDemoGames: hasDemoGames.value,
     });
 </script>
 
@@ -82,6 +84,13 @@ const submit = (): Promise<void> =>
                     />
                 </label>
             </div>
+        </div>
+        <div class="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-0.5">
+            <Checkbox v-model="hasDemoGames" inputId="demo-games" binary aria-describedby="demo-games-description" />
+            <label for="demo-games" class="cursor-pointer text-white">Add demo games</label>
+            <p id="demo-games-description" class="text-surface-400 col-start-2 text-sm">
+                Fill your profile with a year of sample games.
+            </p>
         </div>
         <Message v-if="errors.form" severity="error">{{ errors.form }}</Message>
         <Button

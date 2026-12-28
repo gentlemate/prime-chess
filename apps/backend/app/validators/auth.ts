@@ -13,6 +13,7 @@ export const registerValidator = vine.compile(
         email: vine.string().trim().toLowerCase().maxLength(254).email().unique({ table: "users", column: "email" }),
         password: vine.string().minLength(8).maxLength(128),
         startingRating: vine.number().in([...startingRatings]),
+        hasDemoGames: vine.boolean({ strict: true }).optional(),
     }),
 );
 

@@ -1,4 +1,5 @@
 import User from "#models/user";
+import GameModel from "#models/game";
 import { DateTime } from "luxon";
 import { randomUUID } from "node:crypto";
 import type { StoredMove } from "../types/game.js";
@@ -23,6 +24,7 @@ interface DemoPlayer {
     history: Record<SpeedCategory, RatedMoment[]>;
     levelOffsets: Record<SpeedCategory, number>;
     yearlyGain: number;
+    isSettled: boolean;
 }
 
 interface SpeedPlan {
@@ -36,6 +38,8 @@ export const demoEmailDomain = "@demo.invalid";
 const initialFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const yearDays = 365;
 const startingDeviation = 110;
+const settledDeviation = 60;
+const accountGameCount = 100;
 
 const speedPlans: Record<SpeedCategory, SpeedPlan> = {
     bullet: {
@@ -92,6 +96,21 @@ const forEachSpeed = <T>(create: (category: SpeedCategory) => T): Record<SpeedCa
 });
 
 export class DemoGames {
+    async fillAccount(user: User, client: TransactionClientContract): Promise<void> {
+        const users = await User.query({ client }).whereLike("email", `%${demoEmailDomain}`).orderBy("id").forUpdate();
+        if (users.length === 0) return;
+
+        const account = this.createPlayer(user, between(80, 260));
+        const opponents = await this.loadSettledPlayers(users, client);
+
+        await this.play(
+            await this.pickPlayedGames(users, client),
+            (category, date) => [account, this.pickOpponent(account, opponents, category, date)],
+            [account, ...opponents],
+            client,
+        );
+    }
+
     async fillDemoPlayers(users: User[], games: FinishedGame[], client: TransactionClientContract): Promise<void> {
         const players = users.map((user) => this.createPlayer(user, between(-60, 120)));
 
@@ -201,6 +220,22 @@ export class DemoGames {
         );
     }
 
+    private async pickPlayedGames(users: User[], client: TransactionClientContract): Promise<FinishedGame[]> {
+        const ids = users.map(({ id }) => id);
+        const games = await GameModel.query({ client })
+            .whereIn("whiteUserId", ids)
+            .whereIn("blackUserId", ids)
+            .whereNotNull("endedAt")
+            .orderByRaw("random()")
+            .limit(accountGameCount);
+
+        return games.map(({ moves, opening, status, winner, drawReason }) => ({
+            moves,
+            opening,
+            end: (winner ? { state: status, winner } : { state: status, reason: drawReason }) as GameEnd,
+        }));
+    }
+
     private assignSides(
         player: DemoPlayer,
         opponent: DemoPlayer,
@@ -271,11 +306,11 @@ export class DemoGames {
         const current = players.map((player) => this.getRating(player, category, date));
         const whiteScore = winner === null ? 0.5 : winner === "w" ? 1 : 0;
 
-        return players.map(({ history }, index) => {
+        return players.map(({ history, isSettled }, index) => {
             const score = index === 0 ? whiteScore : 1 - whiteScore;
             const updated = updateRating(current[index], [{ opponent: current[1 - index], score }]);
             const value = Math.round(current[index].value);
-            history[category].push({ ...updated, reachedAt: endedAt.toMillis() });
+            if (!isSettled) history[category].push({ ...updated, reachedAt: endedAt.toMillis() });
 
             return { value, change: Math.round(updated.value) - value };
         });
@@ -296,40 +331,78 @@ export class DemoGames {
         return user.startingRating + levelOffsets[category] + yearlyGain * elapsedYear;
     }
 
-    private createPlayer(user: User, yearlyGain: number): DemoPlayer {
+    private createPlayer(user: User, yearlyGain: number, isSettled: boolean = false): DemoPlayer {
         return {
             user,
             yearlyGain,
+            isSettled,
             history: forEachSpeed(() => []),
-            levelOffsets: forEachSpeed(() => spread(40)),
+            levelOffsets: forEachSpeed(() => (isSettled ? 0 : spread(40))),
         };
     }
 
-    private async saveRatings(players: DemoPlayer[], client: TransactionClientContract): Promise<void> {
-        const rows = players.flatMap(({ user, history }) =>
-            speedCategories
-                .filter((category) => history[category].length > 0)
-                .map((category) => {
-                    const { value, deviation, volatility, reachedAt } = history[category].at(-1)!;
+    private async loadSettledPlayers(users: User[], client: TransactionClientContract): Promise<DemoPlayer[]> {
+        const players = new Map(users.map((user) => [user.id, this.createPlayer(user, 0, true)]));
+        const ids = [...players.keys()];
+        const games = await client
+            .from("games")
+            .select("white_user_id", "black_user_id", "white_rating", "black_rating")
+            .select("white_rating_change", "black_rating_change", "rating_category", "ended_at")
+            .whereIn("white_user_id", ids)
+            .whereIn("black_user_id", ids)
+            .whereNotNull("white_rating_change")
+            .orderBy("ended_at");
 
-                    return {
-                        user_id: user.id,
-                        category,
-                        value,
-                        deviation,
-                        volatility,
-                        game_count: history[category].length,
-                        created_at: new Date(history[category][0].reachedAt),
-                        updated_at: new Date(reachedAt),
-                    };
-                }),
-        );
+        for (const game of games) {
+            for (const side of ["white", "black"]) {
+                players.get(game[`${side}_user_id`])!.history[game.rating_category as SpeedCategory].push({
+                    value: game[`${side}_rating`] + game[`${side}_rating_change`],
+                    deviation: settledDeviation,
+                    volatility: defaultVolatility,
+                    reachedAt: game.ended_at.getTime(),
+                });
+            }
+        }
+
+        return [...players.values()];
+    }
+
+    private async saveRatings(players: DemoPlayer[], client: TransactionClientContract): Promise<void> {
+        const rows = players
+            .filter(({ isSettled }) => !isSettled)
+            .flatMap(({ user, history }) =>
+                speedCategories
+                    .filter((category) => history[category].length > 0)
+                    .map((category) => {
+                        const { value, deviation, volatility, reachedAt } = history[category].at(-1)!;
+
+                        return {
+                            user_id: user.id,
+                            category,
+                            value,
+                            deviation,
+                            volatility,
+                            game_count: history[category].length,
+                            created_at: new Date(history[category][0].reachedAt),
+                            updated_at: new Date(reachedAt),
+                        };
+                    }),
+            );
 
         await client.table("ratings").multiInsert(rows);
+        await client.rawQuery(
+            `update ratings set game_count = (
+                select count(*) from games
+                where rating_category = ratings.category
+                    and white_rating_change is not null
+                    and (white_user_id = ratings.user_id or black_user_id = ratings.user_id)
+            ) where user_id = any(?)`,
+            [players.filter(({ isSettled }) => isSettled).map(({ user }) => user.id)],
+        );
     }
 
     private async backdate(players: DemoPlayer[], date: DateTime, client: TransactionClientContract): Promise<void> {
-        const ids = players.map(({ user }) => user.id);
+        const ids = players.filter(({ isSettled }) => !isSettled).map(({ user }) => user.id);
 
         await User.query({ client })
             .whereIn("id", ids)

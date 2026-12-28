@@ -10,4 +10,5 @@ export interface AccountDetails {
     email: string;
     password: string;
     startingRating: StartingRating;
+    hasDemoGames: boolean;
 }

@@ -1,5 +1,7 @@
 import User from "#models/user";
+import demoGames from "#services/demo_games";
 import identityConfig from "#config/identity";
+import db from "@adonisjs/lucid/services/db";
 import { ensureIdentity } from "#services/identity";
 import limiter from "@adonisjs/limiter/services/main";
 import type { Account } from "@primechess/types";
@@ -10,7 +12,13 @@ const failedLogins = { requests: 5, duration: "15 mins", blockDuration: "15 mins
 
 export default class AuthController {
     async register(ctx: HttpContext) {
-        const user = await User.create(await ctx.request.validateUsing(registerValidator));
+        const { hasDemoGames, ...details } = await ctx.request.validateUsing(registerValidator);
+        const user = await db.transaction(async (client) => {
+            const createdUser = await User.create(details, { client });
+            if (hasDemoGames) await demoGames.fillAccount(createdUser, client);
+
+            return createdUser;
+        });
 
         return this.openSession(ctx, user);
     }
