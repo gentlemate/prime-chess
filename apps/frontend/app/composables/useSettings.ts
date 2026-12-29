@@ -7,7 +7,7 @@ const colorClassNames: SquareColors[] = [
     { name: "gray"   , light: "bg-gray-100"   , dark: "bg-gray-400"   , lightSelected: "bg-blue-300"  , darkSelected: "bg-blue-500"  , lightActive: "bg-emerald-300", darkActive: "bg-emerald-500", lightChecked: "bg-red-300"   , darkChecked: "bg-red-500" },
     { name: "zinc"   , light: "bg-zinc-100"   , dark: "bg-zinc-400"   , lightSelected: "bg-blue-300"  , darkSelected: "bg-blue-500"  , lightActive: "bg-emerald-300", darkActive: "bg-emerald-500", lightChecked: "bg-red-300"   , darkChecked: "bg-red-500" },
     { name: "stone"  , light: "bg-stone-100"  , dark: "bg-stone-400"  , lightSelected: "bg-blue-300"  , darkSelected: "bg-blue-500"  , lightActive: "bg-emerald-300", darkActive: "bg-emerald-500", lightChecked: "bg-red-300"   , darkChecked: "bg-red-500" },
-    { name: "red"    , light: "bg-red-100"    , dark: "bg-red-400"    , lightSelected: "bg-blue-300"  , darkSelected: "bg-blue-500"  , lightActive: "bg-emerald-300", darkActive: "bg-emerald-500", lightChecked: "bg-orange-300", darkChecked: "bg-orange-500" },
+    { name: "red"    , light: "bg-red-100"    , dark: "bg-red-400"    , lightSelected: "bg-blue-300"  , darkSelected: "bg-blue-500"  , lightActive: "bg-emerald-300", darkActive: "bg-emerald-500", lightChecked: "bg-red-300"   , darkChecked: "bg-red-500" },
     { name: "orange" , light: "bg-orange-100" , dark: "bg-orange-400" , lightSelected: "bg-blue-300"  , darkSelected: "bg-blue-500"  , lightActive: "bg-emerald-300", darkActive: "bg-emerald-500", lightChecked: "bg-red-300"   , darkChecked: "bg-red-500" },
     { name: "amber"  , light: "bg-amber-100"  , dark: "bg-amber-400"  , lightSelected: "bg-blue-300"  , darkSelected: "bg-blue-500"  , lightActive: "bg-emerald-300", darkActive: "bg-emerald-500", lightChecked: "bg-red-300"   , darkChecked: "bg-red-500" },
     { name: "yellow" , light: "bg-yellow-100" , dark: "bg-yellow-400" , lightSelected: "bg-blue-300"  , darkSelected: "bg-blue-500"  , lightActive: "bg-emerald-300", darkActive: "bg-emerald-500", lightChecked: "bg-red-300"   , darkChecked: "bg-red-500" },
@@ -23,11 +23,11 @@ const colorClassNames: SquareColors[] = [
     { name: "purple" , light: "bg-purple-100" , dark: "bg-purple-400" , lightSelected: "bg-blue-300"  , darkSelected: "bg-blue-500"  , lightActive: "bg-emerald-300", darkActive: "bg-emerald-500", lightChecked: "bg-red-300"   , darkChecked: "bg-red-500" },
     { name: "fuchsia", light: "bg-fuchsia-100", dark: "bg-fuchsia-400", lightSelected: "bg-blue-300"  , darkSelected: "bg-blue-500"  , lightActive: "bg-emerald-300", darkActive: "bg-emerald-500", lightChecked: "bg-red-300"   , darkChecked: "bg-red-500" },
     { name: "pink"   , light: "bg-pink-100"   , dark: "bg-pink-400"   , lightSelected: "bg-blue-300"  , darkSelected: "bg-blue-500"  , lightActive: "bg-emerald-300", darkActive: "bg-emerald-500", lightChecked: "bg-red-300"   , darkChecked: "bg-red-500" },
-    { name: "rose"   , light: "bg-rose-100"   , dark: "bg-rose-400"   , lightSelected: "bg-blue-300"  , darkSelected: "bg-blue-500"  , lightActive: "bg-emerald-300", darkActive: "bg-emerald-500", lightChecked: "bg-orange-300", darkChecked: "bg-orange-500" },
+    { name: "rose"   , light: "bg-rose-100"   , dark: "bg-rose-400"   , lightSelected: "bg-blue-300"  , darkSelected: "bg-blue-500"  , lightActive: "bg-emerald-300", darkActive: "bg-emerald-500", lightChecked: "bg-red-300"   , darkChecked: "bg-red-500" },
 ];
 
 const defaultSettings: UserSettings = {
-    chessboardColor: colorClassNames.find((color) => color.name === "blue") ?? colorClassNames[0]!,
+    chessboardColor: colorClassNames.find((color) => color.name === "slate") ?? colorClassNames[0]!,
     premoves: true,
     premoveGhost: true,
     pieceAnimation: true,
