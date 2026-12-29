@@ -16,6 +16,7 @@ const props = withDefaults(
         arrow?: { from: string; to: string } | null;
         activeMove?: Move | null;
         checkedSquare?: string | null;
+        winner?: string | null;
         isInteractive?: boolean;
     }>(),
     {
@@ -26,6 +27,7 @@ const props = withDefaults(
         arrow: null,
         activeMove: null,
         checkedSquare: null,
+        winner: null,
         isInteractive: true,
     },
 );
@@ -90,6 +92,11 @@ const isActiveSquare = (square: string): boolean => {
 
 const isCheckedSquare = (square: string): boolean => {
     return square === props.checkedSquare;
+};
+
+const isKingSquare = (square: string, isWinner: boolean): boolean => {
+    const piece: Piece | null = props.squares[square] ?? null;
+    return !!props.winner && piece?.name === "k" && (piece.color === props.winner) === isWinner;
 };
 
 const requestMove = (from: string, to: string): boolean => {
@@ -221,6 +228,8 @@ const onDragEnd = (from: string, to: string | null): void => {
                     :isActive="isActiveSquare(getSquareName(column, row))"
                     :isPremove="isPremoveSquare(getSquareName(column, row))"
                     :isChecked="isCheckedSquare(getSquareName(column, row))"
+                    :isWinner="isKingSquare(getSquareName(column, row), true)"
+                    :isLoser="isKingSquare(getSquareName(column, row), false)"
                     :isDraggable="isInteractive && !!availableMoves[getSquareName(column, row)]"
                     @select="onSelect"
                     @drag-start="onDragStart"

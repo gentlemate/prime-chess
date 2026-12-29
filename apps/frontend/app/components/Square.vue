@@ -18,6 +18,8 @@ const props = withDefaults(
         isActive?: boolean;
         isPremove?: boolean;
         isChecked?: boolean;
+        isWinner?: boolean;
+        isLoser?: boolean;
         isDraggable?: boolean;
     }>(),
     {
@@ -28,6 +30,8 @@ const props = withDefaults(
         isActive: false,
         isPremove: false,
         isChecked: false,
+        isWinner: false,
+        isLoser: false,
         isDraggable: true,
     },
 );
@@ -50,8 +54,10 @@ const pieceEl = ref<HTMLElement | null>(null);
 const colorClass = computed(() => {
     const colors: SquareColors = getChessboardColor();
 
-    if (props.isPremove && !props.isSelected && !props.isHovered) {
-        return props.isDark ? "bg-neutral-600" : "bg-neutral-500";
+    if (!props.isSelected && !props.isHovered) {
+        if (props.isPremove) return props.isDark ? "bg-neutral-600" : "bg-neutral-500";
+        if (props.isWinner) return "bg-green-500";
+        if (props.isLoser) return "bg-red-500";
     }
 
     if (props.isDark) {

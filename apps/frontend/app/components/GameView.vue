@@ -20,6 +20,9 @@ const isReadOnly = computed<boolean>(() => props.game.isReview === true || props
 const isLastMove = computed<boolean>(() => props.game.activeHalfmoveIndex === props.game.algebraicMoves.length);
 
 const result = computed(() => getGameResult(props.game.status, props.playerIndex));
+const winner = computed<string | null>(() =>
+    "winner" in props.game.status && isLastMove.value && !variation.isActive ? props.game.status.winner : null,
+);
 const isAborted = computed<boolean>(() => props.game.status.state === "aborted");
 const moveCount = computed<number | null>(() =>
     isAborted.value ? null : Math.ceil(props.game.algebraicMoves.length / 2),
@@ -159,6 +162,7 @@ onBeforeUnmount(() => {
                         :premove="game.premove"
                         :active-move="variation.view ? variation.view.activeMove : game.activeMove"
                         :checked-square="variation.view ? variation.view.checkedSquare : game.checkedSquare"
+                        :winner="winner"
                         :arrow="suggestedMove"
                         @try-move="tryMove"
                         @premove="(from, to) => game.setPremove?.(from, to)"
