@@ -72,8 +72,15 @@ onMounted(scrollToEnd);
                     placeholder="Write a message"
                     aria-label="Message"
                     autocomplete="off"
+                    :disabled="isMuted"
                 />
-                <Button type="submit" iconOnly class="shrink-0" aria-label="Send" :disabled="!text.trim() || isSending">
+                <Button
+                    type="submit"
+                    iconOnly
+                    class="shrink-0"
+                    aria-label="Send"
+                    :disabled="!text.trim() || isSending || isMuted"
+                >
                     <Send />
                 </Button>
             </InputGroup>
