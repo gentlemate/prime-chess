@@ -150,6 +150,14 @@ const onSelect = (square: string): void => {
     }
 };
 
+const onContextMenu = (event: MouseEvent): void => {
+    if (!props.isInteractive) return;
+
+    event.preventDefault();
+    if (props.premove) emit("cancelPremove");
+    fromSquare.value = null;
+};
+
 const onDragStart = (from: string): void => {
     fromSquare.value = from;
 };
@@ -176,6 +184,7 @@ const onDragEnd = (from: string, to: string | null): void => {
         ref="boardEl"
         :class="['relative isolate grid aspect-square h-full w-full', { 'touch-none': isInteractive }]"
         :style="gridStyle"
+        @contextmenu.capture="onContextMenu"
     >
         <template v-for="(row, y) in rows" :key="row">
             <template v-for="(column, x) in columns" :key="column">

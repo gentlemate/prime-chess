@@ -36,6 +36,7 @@ const minimumDragDistance = 8;
 let draggable: Draggable | undefined = undefined;
 let isPiecePressed = false;
 let isPieceMoving = false;
+let isDragCancelled = false;
 let pressPoint = { x: 0, y: 0 };
 const pieceEl = ref<HTMLElement | null>(null);
 
@@ -57,8 +58,9 @@ const colorClass = computed(() => {
     }
 });
 
-const onPointerDown = (): void => {
+const onPointerDown = (event: PointerEvent): void => {
     isPiecePressed = false;
+    if (event.button !== 0) event.stopPropagation();
 };
 
 const onSquareClick = (): void => {
@@ -78,6 +80,22 @@ const startMoving = (x: number, y: number): void => {
     emit("dragStart", props.name);
 };
 
+const preventContextMenu = (event: Event): void => {
+    event.preventDefault();
+};
+
+const cancelDragOnRightButton = (event: PointerEvent): void => {
+    if (!(event.buttons & 2)) return;
+
+    isDragCancelled = true;
+    window.addEventListener("contextmenu", preventContextMenu, { capture: true, once: true });
+    draggable?.endDrag(event);
+};
+
+const stopCancelListener = (): void => {
+    window.removeEventListener("pointermove", cancelDragOnRightButton, true);
+};
+
 const stopDragging = (): void => {
     if (!draggable?.isDragging) return;
 
@@ -89,6 +107,7 @@ watch(
     [pieceEl, () => props.isDraggable],
     ([element, isDraggable]) => {
         stopDragging();
+        stopCancelListener();
         draggable?.kill();
         draggable = undefined;
 
@@ -101,17 +120,23 @@ watch(
             onPress() {
                 isPiecePressed = true;
                 isPieceMoving = false;
+                isDragCancelled = false;
+                window.addEventListener("pointermove", cancelDragOnRightButton, true);
                 pressPoint = { x: this.pointerX, y: this.pointerY };
             },
+            onRelease() {
+                stopCancelListener();
+            },
             onClick() {
-                emit("select", props.name);
+                if (!isDragCancelled) emit("select", props.name);
             },
             onDrag() {
                 startMoving(this.pointerX, this.pointerY);
             },
             onDragEnd() {
                 startMoving(this.pointerX, this.pointerY);
-                if (isPieceMoving) emit("dragEnd", props.name, getSquareAt(this.pointerX, this.pointerY));
+                if (isDragCancelled) emit("dragEnd", props.name, null);
+                else if (isPieceMoving) emit("dragEnd", props.name, getSquareAt(this.pointerX, this.pointerY));
                 else emit("select", props.name);
 
                 gsap.to(element, {
@@ -126,6 +151,7 @@ watch(
 );
 
 onBeforeUnmount(() => {
+    stopCancelListener();
     draggable?.kill();
 });
 </script>
