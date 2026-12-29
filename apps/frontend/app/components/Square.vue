@@ -13,6 +13,8 @@ const props = withDefaults(
         ghostPiece?: Piece | null;
         isDark: boolean;
         isLegal?: boolean;
+        isSelected?: boolean;
+        isHovered?: boolean;
         isActive?: boolean;
         isPremove?: boolean;
         isChecked?: boolean;
@@ -21,6 +23,8 @@ const props = withDefaults(
     {
         ghostPiece: null,
         isLegal: false,
+        isSelected: false,
+        isHovered: false,
         isActive: false,
         isPremove: false,
         isChecked: false,
@@ -31,6 +35,7 @@ const props = withDefaults(
 const emit = defineEmits<{
     (e: "select", name: string): void;
     (e: "dragStart", from: string): void;
+    (e: "dragMove", to: string | null): void;
     (e: "dragEnd", from: string, to: string | null): void;
 }>();
 
@@ -45,17 +50,17 @@ const pieceEl = ref<HTMLElement | null>(null);
 const colorClass = computed(() => {
     const colors: SquareColors = getChessboardColor();
 
-    if (props.isPremove && !props.isLegal) {
+    if (props.isPremove && !props.isSelected && !props.isHovered) {
         return props.isDark ? "bg-neutral-600" : "bg-neutral-500";
     }
 
     if (props.isDark) {
-        if (props.isLegal) return colors.darkLegal;
+        if (props.isSelected || props.isHovered) return colors.darkSelected;
         if (props.isActive) return colors.darkActive;
         if (props.isChecked) return colors.darkChecked;
         return colors.dark;
     } else {
-        if (props.isLegal) return colors.lightLegal;
+        if (props.isSelected || props.isHovered) return colors.lightSelected;
         if (props.isActive) return colors.lightActive;
         if (props.isChecked) return colors.lightChecked;
         return colors.light;
@@ -136,6 +141,7 @@ watch(
             },
             onDrag() {
                 startMoving(this.pointerX, this.pointerY);
+                if (isPieceMoving) emit("dragMove", getSquareAt(this.pointerX, this.pointerY));
             },
             onDragEnd() {
                 startMoving(this.pointerX, this.pointerY);
@@ -181,5 +187,17 @@ onBeforeUnmount(() => {
             :src="getPieceImage(ghostPiece.color, ghostPiece.name)"
             alt=""
         />
+        <span v-if="isHovered" data-hovered class="@container pointer-events-none absolute inset-0" aria-hidden="true">
+            <span class="block size-full border-[length:7cqw] border-white"></span>
+        </span>
+        <span
+            v-else-if="isLegal"
+            :data-legal="piece ? 'capture' : 'move'"
+            class="@container pointer-events-none absolute inset-0 grid place-items-center"
+            aria-hidden="true"
+        >
+            <span v-if="piece" class="size-[94%] rounded-full border-[length:8cqw] border-black/35"></span>
+            <span v-else class="size-[32%] rounded-full bg-black/35"></span>
+        </span>
     </div>
 </template>

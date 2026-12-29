@@ -38,6 +38,7 @@ const emit = defineEmits<{
 
 const boardEl = ref<HTMLElement | null>(null);
 const fromSquare = ref<string | null>(null);
+const hoveredSquare = ref<string | null>(null);
 const promotion = ref<{ from: string; to: string; color: string; columnIndex: number; isAtTop: boolean } | null>(null);
 
 const { isAutoQueenEnabled, isPremoveGhostEnabled } = useSettings();
@@ -63,6 +64,13 @@ const availableMoves = computed<LegalMoves>(() => (props.canMove ? props.legalMo
 const isLegalSquare = (square: string): boolean => {
     if (!fromSquare.value) return false;
     return !!availableMoves.value[fromSquare.value]?.[square];
+};
+
+const isSelectedSquare = (square: string): boolean => {
+    if (square !== fromSquare.value) return false;
+
+    const movableSquare: string | undefined = Object.keys(availableMoves.value)[0];
+    return movableSquare !== undefined && props.squares[square]?.color === props.squares[movableSquare]?.color;
 };
 
 const isPremoveSquare = (square: string): boolean => {
@@ -166,9 +174,15 @@ const onContextMenu = (event: MouseEvent): void => {
 
 const onDragStart = (from: string): void => {
     fromSquare.value = from;
+    hoveredSquare.value = null;
+};
+
+const onDragMove = (to: string | null): void => {
+    hoveredSquare.value = to;
 };
 
 const onDragEnd = (from: string, to: string | null): void => {
+    hoveredSquare.value = null;
     if (to === from) return;
 
     if (!to) {
@@ -200,12 +214,17 @@ const onDragEnd = (from: string, to: string | null): void => {
                     :ghostPiece="getGhostPiece(getSquareName(column, row))"
                     :isDark="isDarkSquare(x, y)"
                     :isLegal="isLegalSquare(getSquareName(column, row))"
+                    :isSelected="isSelectedSquare(getSquareName(column, row))"
+                    :isHovered="
+                        hoveredSquare === getSquareName(column, row) && isLegalSquare(getSquareName(column, row))
+                    "
                     :isActive="isActiveSquare(getSquareName(column, row))"
                     :isPremove="isPremoveSquare(getSquareName(column, row))"
                     :isChecked="isCheckedSquare(getSquareName(column, row))"
                     :isDraggable="isInteractive && !!availableMoves[getSquareName(column, row)]"
                     @select="onSelect"
                     @drag-start="onDragStart"
+                    @drag-move="onDragMove"
                     @drag-end="onDragEnd"
                 />
             </template>
