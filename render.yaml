@@ -6,6 +6,7 @@ services:
       region: frankfurt
       buildCommand: >-
           pnpm install --frozen-lockfile &&
+          pnpm --filter "./packages/*" build &&
           pnpm --filter @primechess/frontend build &&
           pnpm --filter @primechess/backend build
       startCommand: >-
