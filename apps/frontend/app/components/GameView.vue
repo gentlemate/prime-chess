@@ -251,17 +251,19 @@ onBeforeUnmount(() => {
                 </template>
             </Card>
 
-            <Controls
-                :is-first-move="variation.isFirstMove"
-                :is-last-move="variation.isLastMove"
-                @spin-chessboard="game.spinChessboard"
-                @go-to-first-move="variation.goToFirstMove"
-                @go-to-previous-move="variation.goToPreviousMove"
-                @go-to-next-move="variation.goToNextMove"
-                @go-to-last-move="variation.goToLastMove"
-            />
+            <div class="flex flex-col gap-3 max-lg:order-first">
+                <Controls
+                    :is-first-move="variation.isFirstMove"
+                    :is-last-move="variation.isLastMove"
+                    @spin-chessboard="game.spinChessboard"
+                    @go-to-first-move="variation.goToFirstMove"
+                    @go-to-previous-move="variation.goToPreviousMove"
+                    @go-to-next-move="variation.goToNextMove"
+                    @go-to-last-move="variation.goToLastMove"
+                />
 
-            <slot name="actions" :is-last-move="isLastMove && !variation.isActive" />
+                <slot name="actions" :is-last-move="isLastMove && !variation.isActive" />
+            </div>
         </aside>
 
         <GameResultDialog
