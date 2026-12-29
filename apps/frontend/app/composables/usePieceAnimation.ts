@@ -7,12 +7,15 @@ export function usePieceAnimation(
     getActiveMove: () => Move | null,
 ) {
     const { isPieceAnimationEnabled } = useSettings();
-    let droppedSquare: string | null = null;
+    let drop: { from: string; x: number; y: number } | null = null;
 
-    function skipNextAnimation(square: string): void {
-        droppedSquare = square;
+    function animateDrop(from: string): void {
+        const position = getCell(from)?.querySelector("img")?.getBoundingClientRect();
+        if (!position) return;
+
+        drop = { from, x: position.x, y: position.y };
         setTimeout(() => {
-            droppedSquare = null;
+            drop = null;
         });
     }
 
@@ -28,15 +31,21 @@ export function usePieceAnimation(
         return Math.hypot(a.offsetLeft - b.offsetLeft, a.offsetTop - b.offsetTop);
     }
 
-    function slide(from: HTMLElement, to: HTMLElement): void {
+    function slide(to: HTMLElement, x: number, y: number, duration: number): void {
         const piece = to.querySelector("img");
         if (!piece) return;
 
-        gsap.fromTo(
-            piece,
-            { x: from.offsetLeft - to.offsetLeft, y: from.offsetTop - to.offsetTop, zIndex: 10 },
-            { x: 0, y: 0, duration: 0.28, ease: "power2.out", overwrite: true, clearProps: "transform,zIndex" },
-        );
+        gsap.set(piece, { x, y, zIndex: 10, overwrite: true });
+        requestAnimationFrame(() => {
+            gsap.to(piece, {
+                x: 0,
+                y: 0,
+                duration,
+                ease: "power2.out",
+                overwrite: true,
+                clearProps: "transform,zIndex",
+            });
+        });
     }
 
     watch(
@@ -67,11 +76,19 @@ export function usePieceAnimation(
                 if (!origin || !originCell) continue;
 
                 origins.delete(origin);
-                if (target !== droppedSquare) slide(originCell, targetCell);
+
+                if (origin === drop?.from) {
+                    const { x, y } = targetCell.getBoundingClientRect();
+                    slide(targetCell, drop.x - x, drop.y - y, 0.14);
+                } else {
+                    const x: number = originCell.offsetLeft - targetCell.offsetLeft;
+                    const y: number = originCell.offsetTop - targetCell.offsetTop;
+                    slide(targetCell, x, y, 0.28);
+                }
             }
         },
         { flush: "post" },
     );
 
-    return { skipNextAnimation };
+    return { animateDrop };
 }

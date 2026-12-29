@@ -42,7 +42,7 @@ const hoveredSquare = ref<string | null>(null);
 const promotion = ref<{ from: string; to: string; color: string; columnIndex: number; isAtTop: boolean } | null>(null);
 
 const { isAutoQueenEnabled, isPremoveGhostEnabled } = useSettings();
-const { skipNextAnimation } = usePieceAnimation(
+const { animateDrop } = usePieceAnimation(
     boardEl,
     () => props.squares,
     () => props.activeMove,
@@ -191,7 +191,7 @@ const onDragEnd = (from: string, to: string | null): void => {
     }
 
     if (isLegalSquare(to)) {
-        if (requestMove(from, to)) skipNextAnimation(to);
+        if (requestMove(from, to)) animateDrop(from);
     }
 
     fromSquare.value = null;
