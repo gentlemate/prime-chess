@@ -121,7 +121,7 @@ watch(
     },
 );
 
-const onSquareClick = (square: string): void => {
+const onSelect = (square: string): void => {
     if (props.premove) emit("cancelPremove");
 
     if (!props.canMove && Object.keys(props.premoves).length === 0) {
@@ -155,6 +155,8 @@ const onDragStart = (from: string): void => {
 };
 
 const onDragEnd = (from: string, to: string | null): void => {
+    if (to === from) return;
+
     if (!to) {
         fromSquare.value = null;
         return;
@@ -169,7 +171,12 @@ const onDragEnd = (from: string, to: string | null): void => {
 </script>
 
 <template>
-    <div data-chessboard ref="boardEl" class="relative isolate grid aspect-square h-full w-full" :style="gridStyle">
+    <div
+        data-chessboard
+        ref="boardEl"
+        :class="['relative isolate grid aspect-square h-full w-full', { 'touch-none': isInteractive }]"
+        :style="gridStyle"
+    >
         <template v-for="(row, y) in rows" :key="row">
             <template v-for="(column, x) in columns" :key="column">
                 <Square
@@ -181,7 +188,7 @@ const onDragEnd = (from: string, to: string | null): void => {
                     :isPremove="isPremoveSquare(getSquareName(column, row))"
                     :isChecked="isCheckedSquare(getSquareName(column, row))"
                     :isDraggable="isInteractive && !!availableMoves[getSquareName(column, row)]"
-                    @click="onSquareClick(getSquareName(column, row))"
+                    @select="onSelect"
                     @drag-start="onDragStart"
                     @drag-end="onDragEnd"
                 />

@@ -67,6 +67,7 @@ const suggestedMove = computed<{ from: string; to: string } | null>(() => {
     return move ? { from: move.slice(0, 2), to: move.slice(2, 4) } : null;
 });
 const canPlayVariation = computed<boolean>(() => activeTab.value === "analysis" && variation.view !== null);
+const isBoardInteractive = computed<boolean>(() => canPlayVariation.value || (!isReadOnly.value && !result.value));
 
 function tryMove(from: string, to: string, promotion?: PromotionPiece): void {
     if (canPlayVariation.value) variation.playMove(from, to, promotion);
@@ -153,6 +154,7 @@ onBeforeUnmount(() => {
                         :player-in-front-direction="game.playerInFrontDirection"
                         :legal-moves="canPlayVariation ? variation.view?.legalMoves : game.legalMoves"
                         :can-move="canPlayVariation || game.canMove"
+                        :is-interactive="isBoardInteractive"
                         :premoves="game.canPremove ? game.premoves : undefined"
                         :premove="game.premove"
                         :active-move="variation.view ? variation.view.activeMove : game.activeMove"

@@ -27,11 +27,16 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{
+    (e: "select", name: string): void;
     (e: "dragStart", from: string): void;
     (e: "dragEnd", from: string, to: string | null): void;
 }>();
 
+const minimumDragDistance = 8;
 let draggable: Draggable | undefined = undefined;
+let isPiecePressed = false;
+let isPieceMoving = false;
+let pressPoint = { x: 0, y: 0 };
 const pieceEl = ref<HTMLElement | null>(null);
 
 const colorClass = computed(() => {
@@ -52,6 +57,27 @@ const colorClass = computed(() => {
     }
 });
 
+const onPointerDown = (): void => {
+    isPiecePressed = false;
+};
+
+const onSquareClick = (): void => {
+    if (!isPiecePressed) emit("select", props.name);
+};
+
+const getSquareAt = (x: number, y: number): string | null => {
+    const square = document.elementsFromPoint(x, y).find((element) => element.hasAttribute("data-square"));
+
+    return square?.getAttribute("data-square") ?? null;
+};
+
+const startMoving = (x: number, y: number): void => {
+    if (isPieceMoving || Math.hypot(x - pressPoint.x, y - pressPoint.y) < minimumDragDistance) return;
+
+    isPieceMoving = true;
+    emit("dragStart", props.name);
+};
+
 const stopDragging = (): void => {
     if (!draggable?.isDragging) return;
 
@@ -70,16 +96,23 @@ watch(
 
         draggable = Draggable.create(element, {
             type: "x,y",
+            minimumMovement: 0.01,
             bounds: element.closest<HTMLElement>("[data-chessboard]"),
-            onDragStart() {
-                emit("dragStart", props.name);
+            onPress() {
+                isPiecePressed = true;
+                isPieceMoving = false;
+                pressPoint = { x: this.pointerX, y: this.pointerY };
+            },
+            onClick() {
+                emit("select", props.name);
+            },
+            onDrag() {
+                startMoving(this.pointerX, this.pointerY);
             },
             onDragEnd() {
-                const elements = document.elementsFromPoint(this.pointerX, this.pointerY);
-                const square = elements.find((el) => el.hasAttribute("data-square")) as HTMLElement | undefined;
-                const to: string | null = square?.dataset?.square ?? null;
-
-                emit("dragEnd", props.name, to);
+                startMoving(this.pointerX, this.pointerY);
+                if (isPieceMoving) emit("dragEnd", props.name, getSquareAt(this.pointerX, this.pointerY));
+                else emit("select", props.name);
 
                 gsap.to(element, {
                     x: 0,
@@ -98,7 +131,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div :data-square="name" :class="colorClass">
+    <div :data-square="name" :class="colorClass" @pointerdown.capture="onPointerDown" @click="onSquareClick">
         <img
             v-if="piece"
             ref="pieceEl"
