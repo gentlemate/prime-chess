@@ -10,6 +10,7 @@ const props = withDefaults(
     defineProps<{
         name: string;
         piece: Piece | null;
+        ghostPiece?: Piece | null;
         isDark: boolean;
         isLegal?: boolean;
         isActive?: boolean;
@@ -18,6 +19,7 @@ const props = withDefaults(
         isDraggable?: boolean;
     }>(),
     {
+        ghostPiece: null,
         isLegal: false,
         isActive: false,
         isPremove: false,
@@ -43,15 +45,17 @@ const pieceEl = ref<HTMLElement | null>(null);
 const colorClass = computed(() => {
     const colors: SquareColors = getChessboardColor();
 
+    if (props.isPremove && !props.isLegal) {
+        return props.isDark ? "bg-neutral-600" : "bg-neutral-500";
+    }
+
     if (props.isDark) {
         if (props.isLegal) return colors.darkLegal;
-        if (props.isPremove) return colors.darkPremove;
         if (props.isActive) return colors.darkActive;
         if (props.isChecked) return colors.darkChecked;
         return colors.dark;
     } else {
         if (props.isLegal) return colors.lightLegal;
-        if (props.isPremove) return colors.lightPremove;
         if (props.isActive) return colors.lightActive;
         if (props.isChecked) return colors.lightChecked;
         return colors.light;
@@ -157,13 +161,25 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div :data-square="name" :class="colorClass" @pointerdown.capture="onPointerDown" @click="onSquareClick">
+    <div
+        :data-square="name"
+        :class="['relative', colorClass]"
+        @pointerdown.capture="onPointerDown"
+        @click="onSquareClick"
+    >
         <img
             v-if="piece"
             ref="pieceEl"
-            class="relative aspect-square h-full w-full"
+            :class="['relative aspect-square h-full w-full', { 'opacity-0': ghostPiece }]"
             :src="getPieceImage(piece.color, piece.name)"
             :alt="piece.name"
+        />
+        <img
+            v-if="ghostPiece"
+            data-ghost
+            class="pointer-events-none absolute inset-0 size-full opacity-50"
+            :src="getPieceImage(ghostPiece.color, ghostPiece.name)"
+            alt=""
         />
     </div>
 </template>

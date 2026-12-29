@@ -40,7 +40,7 @@ const boardEl = ref<HTMLElement | null>(null);
 const fromSquare = ref<string | null>(null);
 const promotion = ref<{ from: string; to: string; color: string; columnIndex: number; isAtTop: boolean } | null>(null);
 
-const { isAutoQueenEnabled } = useSettings();
+const { isAutoQueenEnabled, isPremoveGhostEnabled } = useSettings();
 const { skipNextAnimation } = usePieceAnimation(
     boardEl,
     () => props.squares,
@@ -67,6 +67,12 @@ const isLegalSquare = (square: string): boolean => {
 
 const isPremoveSquare = (square: string): boolean => {
     return square === props.premove?.from || square === props.premove?.to;
+};
+
+const getGhostPiece = (square: string): Piece | null => {
+    if (!isPremoveGhostEnabled() || !props.premove || square !== props.premove.to || square === fromSquare.value)
+        return null;
+    return props.squares[props.premove.from] ?? null;
 };
 
 const isActiveSquare = (square: string): boolean => {
@@ -191,6 +197,7 @@ const onDragEnd = (from: string, to: string | null): void => {
                 <Square
                     :name="getSquareName(column, row)"
                     :piece="squares[getSquareName(column, row)] ?? null"
+                    :ghostPiece="getGhostPiece(getSquareName(column, row))"
                     :isDark="isDarkSquare(x, y)"
                     :isLegal="isLegalSquare(getSquareName(column, row))"
                     :isActive="isActiveSquare(getSquareName(column, row))"

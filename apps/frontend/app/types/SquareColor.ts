@@ -8,6 +8,4 @@ export type SquareColors = {
     darkActive: string;
     lightChecked: string;
     darkChecked: string;
-    lightPremove: string;
-    darkPremove: string;
 };
