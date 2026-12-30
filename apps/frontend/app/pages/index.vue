@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import Bolt from "@primeicons/vue/bolt";
+import History from "@primeicons/vue/history";
 import UserPlus from "@primeicons/vue/user-plus";
 import { gsap } from "gsap";
 
@@ -36,27 +37,33 @@ useAnimations(pageEl, () => {
             <template #content>
                 <div class="flex flex-col items-start justify-center gap-5 p-6 lg:p-11">
                     <h1 class="text-4xl font-bold tracking-tighter text-white xl:text-6xl">Your move</h1>
-                    <p class="text-surface-400 max-w-md text-base">
-                        Find an opponent, invite a friend, or play side by side.
-                    </p>
+                    <p class="text-surface-400 max-w-md text-base">Start a quick game below, or set up your own.</p>
                     <div class="flex flex-wrap gap-3">
-                        <Button
-                            size="large"
-                            class="font-semibold!"
-                            @click="navigateTo({ path: '/play', query: { opponent: 'anybody' } })"
-                        >
+                        <Button size="large" class="font-semibold!" @click="navigateTo('/play')">
                             <Bolt />
-                            Find an opponent
+                            Start playing
                         </Button>
                         <Button
+                            v-if="account"
                             severity="secondary"
                             variant="outlined"
                             size="large"
                             class="font-semibold!"
-                            @click="navigateTo({ path: '/play', query: { opponent: 'friend' } })"
+                            @click="navigateTo({ path: `/profile/${account.username}`, query: { tab: 'games' } })"
+                        >
+                            <History />
+                            Review your games
+                        </Button>
+                        <Button
+                            v-else
+                            severity="secondary"
+                            variant="outlined"
+                            size="large"
+                            class="font-semibold!"
+                            @click="navigateTo('/register')"
                         >
                             <UserPlus />
-                            Invite a friend
+                            Create an account
                         </Button>
                     </div>
                     <div class="flex flex-wrap gap-2">
