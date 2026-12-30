@@ -6,7 +6,7 @@ import Rating from "#models/rating";
 import { setTimeout } from "node:timers/promises";
 import type User from "#models/user";
 import testUtils from "@adonisjs/core/services/test_utils";
-import type { TimeControl } from "@primechess/types";
+import { ChessVariant, type TimeControl } from "@primechess/types";
 import type { Identity } from "../../app/types/game.js";
 import { black, createUser, play, startGame, stranger } from "../helpers.js";
 
@@ -109,6 +109,30 @@ test.group("Players", (group) => {
         assert.equal((await list({ sort: "rating", direction: "asc" }))[0], rated.gameId);
         assert.lengthOf(await list({ sort: "color", direction: "asc" }), 3);
         (await client.get("/players/alice/games").qs({ sort: "id" })).assertStatus(422);
+    });
+
+    test("filter the finished games by variant", async ({ client, assert }) => {
+        const { user: alice } = await createUser("alice");
+        const { user: bob } = await createUser("bob");
+        const standard = await startMatch(alice, bob);
+        await playMoves(standard.gameId, standard.sides, ["f2f3", "e7e5", "g2g4", "d8h4"]);
+        const players = [identify(alice), identify(bob)] as [Identity, Identity];
+        const random = await games.createMatch(players, ChessVariant.FischerRandom, blitz, false);
+        const { playerIndex } = await games.join(random, players[0]);
+        await playMoves(random, playerIndex === 0 ? players : [...players].reverse(), ["e2e4", "e7e5"]);
+        await games.resign(random, players[0]);
+
+        const list = async (filters: object) => {
+            const response = await client.get("/players/alice/games").qs(filters);
+            response.assertStatus(200);
+            assert.equal(response.body().total, response.body().games.length);
+            return response.body().games.map(({ id }: { id: string }) => id);
+        };
+
+        assert.sameMembers(await list({}), [random, standard.gameId]);
+        assert.deepEqual(await list({ variant: ChessVariant.Standard }), [standard.gameId]);
+        assert.deepEqual(await list({ variant: ChessVariant.FischerRandom }), [random]);
+        (await client.get("/players/alice/games").qs({ variant: 5 })).assertStatus(422);
     });
 
     test("give the rated games of each speed as statistics", async ({ client, assert }) => {

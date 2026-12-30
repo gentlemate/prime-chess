@@ -4,6 +4,7 @@ import { DateTime } from "luxon";
 import db from "@adonisjs/lucid/services/db";
 import type { RatingRepository } from "#services/rating_repository";
 import type {
+    ChessVariant,
     GameEnd,
     PlayedGame,
     PlayedGamePage,
@@ -34,6 +35,7 @@ const sortExpressions: Record<PlayedGameSort, string> = {
 };
 
 export interface PlayedGameFilters {
+    variant?: ChessVariant;
     opponent?: string;
     sort?: PlayedGameSort;
     direction?: "asc" | "desc";
@@ -75,9 +77,10 @@ export class PlayerRepository {
         userId: number,
         page: number,
         perPage: number,
-        { opponent, sort = "date", direction = "desc" }: PlayedGameFilters = {},
+        { variant, opponent, sort = "date", direction = "desc" }: PlayedGameFilters = {},
     ): Promise<PlayedGamePage> {
         const games = await this.queryGames(userId)
+            .if(variant !== undefined, (query) => query.where("variant", variant!))
             .if(opponent, (query) =>
                 query.whereRaw(`strpos(${opponentName}, :opponent) > 0`, {
                     userId,
