@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DataTableSortEvent } from "primevue/datatable";
-import { getSpeedCategory, type PlayedGame, type PlayedGamePage, type PlayedGameSort } from "@primechess/types";
+import { getSpeedCategory, type PlayedGamePage, type PlayedGameSort } from "@primechess/types";
 import Search from "@primeicons/vue/search";
 
 const props = defineProps<{
@@ -29,7 +29,7 @@ const { data, status, error } = useApi<PlayedGamePage>(() => `/players/${props.u
 const rows = computed(() =>
     (data.value?.games ?? []).map((game) => ({
         ...game,
-        ...getOutcome(game),
+        ...getPlayedOutcome(game),
         speed: game.timeControl && getSpeedCategory(game.timeControl),
         opponent: game.players[1 - game.playerIndex]!,
         ratingChange: game.players[game.playerIndex]!.ratingChange,
@@ -58,12 +58,6 @@ watch(search, (text) => {
 });
 
 onBeforeUnmount(() => clearTimeout(searchTimer));
-
-function getOutcome({ end, playerIndex }: PlayedGame) {
-    const { severity, reason } = getGameResult(end, playerIndex)!;
-
-    return { severity, reason, outcome: { success: "Won", danger: "Lost", info: "Draw" }[severity] };
-}
 </script>
 
 <template>

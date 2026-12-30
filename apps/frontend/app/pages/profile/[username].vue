@@ -12,7 +12,7 @@ const [{ data: profile, error }, { data: statistics }] = await Promise.all([
 const day = 24 * 60 * 60 * 1000;
 const categories = speedCategories.map((type) => ({ type, name: getSpeedName(type) }));
 
-const tab = ref<string>("statistics");
+const tab = ref<string>(route.query.tab === "games" ? "games" : "statistics");
 const period = ref<StatisticPeriod>(statisticPeriods.at(-1)!);
 const category = ref<SpeedCategory>(
     speedCategories.find((type) => type === route.query.speed) ??

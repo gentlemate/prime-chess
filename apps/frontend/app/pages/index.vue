@@ -95,5 +95,7 @@ useAnimations(pageEl, () => {
                 <LiveGameCard v-for="game in liveGames" :key="game.id" :game="game" :now="now" />
             </div>
         </section>
+
+        <RecentGames v-if="account" :key="account.id" class="reveal" :account="account" />
     </div>
 </template>
