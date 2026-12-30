@@ -7,7 +7,7 @@ const hasQuickStart = useQuickStart();
 
 const timeControls: TimeControl[] = [
     { initial: 60, increment: 0 },
-    { initial: 120, increment: 1 },
+    { initial: 180, increment: 0 },
     { initial: 300, increment: 0 },
     { initial: 600, increment: 0 },
 ];
