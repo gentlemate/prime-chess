@@ -96,6 +96,9 @@ useAnimations(pageEl, () => {
             </div>
         </section>
 
-        <RecentGames v-if="account" :key="account.id" class="reveal" :account="account" />
+        <div class="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-3">
+            <RecentGames v-if="account" :key="account.id" class="reveal lg:col-span-2" :account="account" />
+            <TopPlayers class="reveal" />
+        </div>
     </div>
 </template>

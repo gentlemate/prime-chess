@@ -3,9 +3,10 @@ import { speedCategories, type RankedPlayer, type SpeedCategory } from "@primech
 
 definePageMeta({ title: "Rankings" });
 
+const route = useRoute();
 const { account } = useAuth();
 const categories = speedCategories.map((type) => ({ type, name: getSpeedName(type) }));
-const category = ref<SpeedCategory>("blitz");
+const category = ref<SpeedCategory>(speedCategories.find((type) => type === route.query.speed) ?? "blitz");
 
 const { data, status, error } = await useApi<{ players: RankedPlayer[] }>(() => `/rankings/${category.value}`);
 
