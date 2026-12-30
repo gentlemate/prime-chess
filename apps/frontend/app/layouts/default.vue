@@ -23,6 +23,8 @@ const accountMenu = ref<{ toggle: (event: Event) => void } | null>(null);
 const accountActions = [{ label: "Log out", icon: markRaw(SignOut), command: logout }];
 let compactQuery: MediaQueryList | null = null;
 
+const isCollapsed = computed<boolean>(() => !isOpen.value && !isCompact.value);
+
 const title = computed<string>(() => {
     if (gameTitle.value?.title && gameTitle.value.path === route.path) return gameTitle.value.title;
 
@@ -123,8 +125,18 @@ watch(
                         </NuxtLink>
                     </SidebarHeader>
                     <SidebarContent>
-                        <SidebarGroup v-for="group in linkGroups" :key="group.label ?? 'home'">
-                            <SidebarGroupLabel v-if="group.label">{{ group.label }}</SidebarGroupLabel>
+                        <SidebarGroup
+                            v-for="group in linkGroups"
+                            :key="group.label ?? 'home'"
+                            class="transition-[padding] duration-250"
+                            :class="{ 'pb-0! not-first:pt-0!': isCollapsed }"
+                        >
+                            <SidebarGroupLabel
+                                v-if="group.label"
+                                class="overflow-hidden transition-all! duration-250!"
+                                :class="{ 'h-0!': isCollapsed }"
+                                >{{ group.label }}</SidebarGroupLabel
+                            >
                             <SidebarGroupContent>
                                 <SidebarMenu>
                                     <SidebarMenuItem v-for="link in group.links" :key="link.to">
