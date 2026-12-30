@@ -70,20 +70,10 @@ watch(profile, () => reveal?.(), { flush: "post", once: true });
         >
             <RatingCard v-bind="rating" class="h-full" />
         </NuxtLink>
-        <NuxtLink
-            :to="`/profile/${account.username}`"
-            class="focus-visible:outline-primary-400 group rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 sm:col-span-2 xl:col-span-1"
-        >
-            <WinRateCard :results="profile.results" class="h-full" />
-        </NuxtLink>
-        <NuxtLink
-            :to="`/profile/${account.username}`"
-            class="focus-visible:outline-primary-400 group rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 sm:col-span-2 xl:col-span-3"
-        >
-            <Card class="border-surface-800 group-hover:border-primary-500 h-full border transition-colors">
-                <template #title><h2 class="mb-2">Last 12 months</h2></template>
-                <template #content><ActivityGrid :activity="profile.activity" :week-count="53" /></template>
-            </Card>
-        </NuxtLink>
+        <WinRateCard :results="profile.results" class="max-sm:hidden sm:col-span-2 xl:col-span-1" />
+        <Card class="border-surface-800 border max-sm:hidden! sm:col-span-2 xl:col-span-3">
+            <template #title><h2 class="mb-2">Last 12 months</h2></template>
+            <template #content><ActivityGrid :activity="profile.activity" :week-count="53" /></template>
+        </Card>
     </section>
 </template>

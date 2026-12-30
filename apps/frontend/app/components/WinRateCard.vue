@@ -24,7 +24,7 @@ useAnimations(cardEl, () => {
 <template>
     <div ref="cardEl">
         <Card
-            class="border-surface-800 group-hover:border-primary-500 h-full border transition-colors"
+            class="border-surface-800 h-full border"
             :pt="{ body: { class: 'flex-1' }, content: { class: 'flex flex-1 items-center justify-center gap-5' } }"
         >
             <template #content>
