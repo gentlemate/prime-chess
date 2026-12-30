@@ -2,17 +2,12 @@
 import Bolt from "@primeicons/vue/bolt";
 import Check from "@primeicons/vue/check";
 import Copy from "@primeicons/vue/copy";
-import Desktop from "@primeicons/vue/desktop";
-import FaceSmile from "@primeicons/vue/face-smile";
-import MicrochipAi from "@primeicons/vue/microchip-ai";
 import Stopwatch from "@primeicons/vue/stopwatch";
-import Users from "@primeicons/vue/users";
 import { ChessVariant, getSpeedCategory, type SideChoice, type TimeControl } from "@primechess/types";
 import { gsap } from "gsap";
+import type { OpponentType } from "~/utils/opponents";
 
 definePageMeta({ title: "New game" });
-
-type OpponentType = "local" | "friend" | "anybody" | "computer";
 
 const route = useRoute();
 const requestUrl = useRequestURL();
@@ -20,49 +15,7 @@ const { account } = useAuth();
 const { isLoading, hasError, invitedGameId, createLocalGame, createComputerGame, createOnlineGame, stopWaiting } =
     useCreateGame();
 const { isSearching, hasSearchError, search, stopSearching } = useMatchmaking();
-
-const opponents = [
-    {
-        type: "anybody" as OpponentType,
-        name: "Anybody",
-        note: "Find an opponent",
-        icon: markRaw(Users),
-        isAvailable: true,
-        heading: "Play anybody",
-        description: "We pair you with a player who picked the same settings. Sides are random.",
-        action: "Find an opponent",
-    },
-    {
-        type: "friend" as OpponentType,
-        name: "Friend",
-        note: "Share a link",
-        icon: markRaw(FaceSmile),
-        isAvailable: true,
-        heading: "Invite a friend",
-        description: "Create the game, then send your friend the link. The game starts as soon as they join.",
-        action: "Create game",
-    },
-    {
-        type: "local" as OpponentType,
-        name: "Local",
-        note: "Same screen",
-        icon: markRaw(Desktop),
-        isAvailable: true,
-        heading: "Play on this screen",
-        description: "White and Black take turns on the same board.",
-        action: "Start game",
-    },
-    {
-        type: "computer" as OpponentType,
-        name: "Computer",
-        note: "Choose a level",
-        icon: markRaw(MicrochipAi),
-        isAvailable: true,
-        heading: "Play the computer",
-        description: "Stockfish runs in your browser. Level 1 makes many mistakes, level 10 plays at full strength.",
-        action: "Start game",
-    },
-];
+const hasQuickStart = useQuickStart();
 
 const variants = [
     { name: "Standard", type: ChessVariant.Standard },
@@ -118,7 +71,7 @@ const side = ref<SideChoice>("random");
 const level = ref<number>(3);
 const wantsRated = ref<boolean>(true);
 const ratingRange = ref<number>(0);
-const speedType = ref<string>("unlimited");
+const speedType = ref<string>(speeds.map(formatTimeControl).find((name) => name === route.query.speed) ?? "unlimited");
 const customMinutes = ref<number | null>(null);
 const customIncrement = ref<number | null>(0);
 
@@ -220,6 +173,13 @@ watch(
     },
     { immediate: true },
 );
+
+onMounted(() => {
+    if (!hasQuickStart.value) return;
+
+    hasQuickStart.value = false;
+    createGame();
+});
 
 onBeforeUnmount(() => {
     clearTimeout(copiedTimeout);

@@ -82,6 +82,8 @@ useAnimations(pageEl, () => {
 
         <ConfirmModal />
 
+        <QuickPlay class="reveal" />
+
         <HomeRatings v-if="account" :key="account.id" :account="account" />
 
         <section v-if="liveGames.length > 0" class="grid gap-4" aria-labelledby="live-games">
