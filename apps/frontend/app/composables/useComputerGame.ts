@@ -23,6 +23,12 @@ export function useComputerGame(level: number, playerIndex: number) {
         () => core.status.value.state === "ongoing" && core.activePlayerIndex.value === computerIndex,
     );
     const canMove = computed<boolean>(() => core.canMove.value && !isComputerTurn.value);
+    const { canPremove, premove, setPremove, cancelPremove, playPremove } = usePremove({
+        isPlaying: computed<boolean>(() => core.status.value.state === "ongoing"),
+        isYourTurn: computed<boolean>(() => !isComputerTurn.value),
+        isLastMoveShown: core.canMove,
+        playMove,
+    });
     const canUndo = computed<boolean>(() => core.algebraicMoves.value.length > playerIndex);
 
     let search: AbortController | null = null;
@@ -47,6 +53,7 @@ export function useComputerGame(level: number, playerIndex: number) {
             const move: string | null = pickEngineMove(result, spread);
             search = null;
             if (move) core.tryMove(move.slice(0, 2), move.slice(2, 4), move[4] as PromotionPiece | undefined);
+            playPremove();
         } catch (error) {
             if (currentSearch.signal.aborted) return;
 
@@ -94,6 +101,7 @@ export function useComputerGame(level: number, playerIndex: number) {
 
         const halfmoveCount: number = isComputerTurn.value ? 1 : 2;
         stopSearch();
+        cancelPremove();
         hasEngineError.value = false;
         for (let i = 0; i < halfmoveCount; i++) core.cancelLastMove();
     }
@@ -124,6 +132,10 @@ export function useComputerGame(level: number, playerIndex: number) {
         ...core,
         playerNames,
         canMove,
+        canPremove,
+        premove,
+        setPremove,
+        cancelPremove,
         canUndo,
         hasEngineError,
         tryMove: playMove,

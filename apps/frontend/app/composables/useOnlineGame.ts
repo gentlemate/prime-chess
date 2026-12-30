@@ -10,12 +10,11 @@ import {
 } from "@primechess/types";
 import { ApiError, ApiService } from "~/services/ApiService";
 import { RealtimeService } from "~/services/RealtimeService";
-import type { Premove, ReceivedClock, ReceivedCountdown } from "~/types/ChessGame";
+import type { ReceivedClock, ReceivedCountdown } from "~/types/ChessGame";
 
 export function useOnlineGame(gameId: string) {
     const store = useChessStore();
     const core = useGameCore();
-    const { arePremovesEnabled } = useSettings();
 
     let unsubscribe: (() => void) | null = null;
     const playerIndex = ref<number | undefined>(undefined);
@@ -25,7 +24,6 @@ export function useOnlineGame(gameId: string) {
     const messages = ref<ChatMessage[]>([]);
     const spectatorCount = ref<number>(0);
     const isMissing = ref<boolean>(false);
-    const plannedPremove = ref<Premove | null>(null);
 
     const playerNames = computed<(string | null)[]>(
         () => session.value?.players.map((player) => player && (player.username ?? "Guest")) ?? [],
@@ -47,10 +45,12 @@ export function useOnlineGame(gameId: string) {
     );
     const isYourTurn = computed<boolean>(() => isPlaying.value && playerIndex.value === core.activePlayerIndex.value);
     const canMove = computed<boolean>(() => core.canMove.value && isYourTurn.value);
-    const canPremove = computed<boolean>(
-        () => core.canMove.value && isPlaying.value && !isYourTurn.value && arePremovesEnabled(),
-    );
-    const premove = computed<Premove | null>(() => (canPremove.value ? plannedPremove.value : null));
+    const { canPremove, premove, setPremove, cancelPremove, playPremove } = usePremove({
+        isPlaying,
+        isYourTurn,
+        isLastMoveShown: core.canMove,
+        playMove,
+    });
     const canAbort = computed<boolean>(
         () => isPlayer.value && core.status.value.state === "ongoing" && !hasPlayed(openingMoveCount),
     );
@@ -80,10 +80,6 @@ export function useOnlineGame(gameId: string) {
     let isUnmounted = false;
     let pendingEvents: GameEvent[] = [];
     let unconfirmedMove: PlayedMove["move"] | null = null;
-
-    watch([isPlaying, arePremovesEnabled], ([isPlayingNow, areEnabled]) => {
-        if (!isPlayingNow || !areEnabled) cancelPremove();
-    });
 
     onMounted(async () => {
         try {
@@ -264,22 +260,6 @@ export function useOnlineGame(gameId: string) {
         unconfirmedMove = null;
         cancelPremove();
         if (core.cancelLastMove()) store.game?.state.moves.pop();
-    }
-
-    function setPremove(from: string, to: string): void {
-        if (canPremove.value) plannedPremove.value = { from, to };
-    }
-
-    function cancelPremove(): void {
-        plannedPremove.value = null;
-    }
-
-    function playPremove(): void {
-        if (!plannedPremove.value || !isYourTurn.value) return;
-
-        const { from, to } = plannedPremove.value;
-        cancelPremove();
-        playMove(from, to);
     }
 
     async function sendMessage(text: string): Promise<boolean> {
