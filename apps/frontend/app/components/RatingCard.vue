@@ -47,7 +47,7 @@ useAnimations(cardEl, () => {
                 </p>
                 <RatingSparkline
                     v-if="gameCount > 0"
-                    :class="['sparkline mt-auto h-16 [clip-path:inset(-10%_-5%_-10%_0%)]', getSpeedColor(category)]"
+                    :class="['sparkline min-h-16 flex-1 [clip-path:inset(-10%_-5%_-10%_0%)]', getSpeedColor(category)]"
                     :values="history"
                 />
                 <p v-else class="text-surface-400 mt-auto flex h-16 items-end text-sm">No rated games yet</p>

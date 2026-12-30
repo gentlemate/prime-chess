@@ -98,6 +98,7 @@ useAnimations(pageEl, () => {
 
         <div class="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-3">
             <RecentGames v-if="account" :key="account.id" class="reveal lg:col-span-2" :account="account" />
+            <TrackProgress v-else class="reveal lg:col-span-2" />
             <TopPlayers class="reveal" />
         </div>
     </div>
